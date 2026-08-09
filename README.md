@@ -75,4 +75,4 @@ The repository includes a gated GitHub Actions pipeline in `.github/workflows/ci
 
 Critical checks cover application quality, tests, production build, and fresh Supabase migration replay. Vercel automatic Git deployments are disabled; Preview/Staging/Production deployments are performed by the gated workflow. See `docs/ci-cd.md`.
 
-GitHub repository `ooxfdev/nexgen` is connected. R0.9 remains incomplete until the hosted workflows are activated with the required GitHub/Vercel secrets, a lockfile is committed, and real PR/develop/main runs prove that the Critical Gate blocks deployment on failure.
+GitHub activation is still required before R0.9 can be marked complete. The connected GitHub integration currently has no installed account/repository, so hosted PR and Production-blocking proof has not yet run.
