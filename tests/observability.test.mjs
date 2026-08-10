@@ -172,6 +172,21 @@ test("important Telegram routes use the observability boundary without logging q
   }
 });
 
+test("OIDC callback observes failures before runtime configuration is loaded", () => {
+  const callback = fs.readFileSync(
+    new URL("../src/app/api/auth/telegram/oidc/callback/route.ts", import.meta.url),
+    "utf8"
+  );
+  const observationIndex = callback.indexOf("const observation = observeRequest");
+  const configIndex = callback.indexOf("const env = getServerEnv()");
+
+  assert.ok(observationIndex >= 0);
+  assert.ok(configIndex >= 0);
+  assert.ok(observationIndex < configIndex);
+  assert.match(callback, /let failureBaseUrl = request\.nextUrl\.origin/);
+  assert.match(callback, /new URL\("\/auth\/telegram", failureBaseUrl\)/);
+});
+
 test("health-check surface remains dynamic and non-cacheable", () => {
   const health = fs.readFileSync(
     new URL("../src/app/api/health/route.ts", import.meta.url),
