@@ -19,7 +19,7 @@ State: **IN_PROGRESS**
 | R0.8 Design System | COMPLETE | Shared primitives, tokens, responsive shell, accessibility/state foundations, enforcement tests |
 | R0.9 CI/CD | COMPLETE | Hosted PR Preview, develop Staging candidate, failed-gate Production block, passing gated Production deploy and health smoke all verified |
 | R0.10 Feature Flags | COMPLETE | Typed definitions, server-only DB adapter, admin/internal beta and deterministic user/percentage rollout verified by hosted CI and Staging |
-| R0.11 Observability | IMPLEMENTED (baseline) | Structured logger + health endpoint |
+| R0.11 Observability | COMPLETE | Correlated structured request telemetry, recursive secret redaction, slow/failure events, health check and protected Production runtime proof verified |
 | R0.12 Security Baseline | DOCUMENTED / external verification pending | RLS/auth/security checklist |
 | R0.13 Backup / Recovery | DOCUMENTED / restore drill pending | Recovery runbook |
 
@@ -59,5 +59,17 @@ R0.9 is **COMPLETE** because the roadmap exit condition is proven: failed critic
 - Vercel reported the R0.10 `develop` deployment `READY`, and its `/api/health` endpoint returned HTTP 200.
 
 R0.10 is **COMPLETE** because the roadmap exit test and the server-side rollout architecture are both proven in hosted CI/Staging.
+
+## R0.11 hosted validation — 2026-08-10
+
+- Request observability uses stable structured events with correlation IDs, recursive secret redaction and explicit started/completed/slow/failed lifecycle signals for important routes.
+- The final config-failure regression fix was promoted through PR #11. The resulting `main` run passed Application Quality, Supabase Migration Replay, `Critical Gate` and exact Production Deployment.
+- Vercel deployment `dpl_4TaVfi3vkASeWDpMo4XH1ExzTr7d` is Production `READY` for commit `84fcddba6ff67468dd3612708d16960400493204`.
+- An authenticated `vercel curl` smoke against the protected deployment returned HTTP 200 from `/api/health` without disabling Deployment Protection.
+- A safe Telegram OIDC callback without credentials returned the existing HTTP 307 failure redirect and echoed `x-nexgen-request-id: r011-proof-84fcddba-20260810`.
+- Vercel Runtime Logs contained `telegram.oidc_callback.started` and `telegram.oidc_callback.failed` with the same request ID, route, status and duration. The failure identified the missing runtime configuration by variable name only; no secret value, token, cookie, OAuth code or PKCE material was emitted.
+- The proof exposed a separate Production configuration gap: `NEXGEN_SESSION_SECRET` is not currently present in the Production runtime environment. That is an environment-readiness issue under R0.3 and does not weaken the R0.11 telemetry proof.
+
+R0.11 is **COMPLETE** because a failed important Production request is now directly investigable from hosted runtime telemetry by correlation ID without exposing credential material.
 
 R0 Foundation overall remains **IN_PROGRESS** until all Foundation exit criteria pass.
