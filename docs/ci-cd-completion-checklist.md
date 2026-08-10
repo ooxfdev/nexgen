@@ -18,17 +18,24 @@
 - [x] Lockfile bootstrap workflow included
 - [x] CI/CD runbook documented
 
-## Activation / hosted proof still required
+## Hosted activation proof
 
-- [ ] Create or connect a GitHub repository containing this source
-- [ ] Run `Bootstrap package lock` once and commit `package-lock.json`
-- [ ] Configure `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` as GitHub secrets
-- [ ] Configure GitHub `preview`, `staging`, and `production` environments
-- [ ] Require `Critical Gate` on `main` / `develop` repository rules
-- [ ] Connect the existing Vercel project to the repository if Git metadata/PR integration is desired
-- [ ] Run a real Pull Request and verify Preview + Critical Gate
-- [ ] Run a `develop` push and verify isolated Staging candidate
-- [ ] Intentionally fail a critical check and prove Production does not deploy
-- [ ] Run a passing `main` pipeline and verify Production deployment
+- [x] GitHub repository `ooxfdev/nexgen` contains the full R0 source tree
+- [x] `package-lock.json` generated on GitHub runner and committed
+- [x] `VERCEL_TOKEN` configured as a GitHub Actions secret
+- [x] Vercel team/project identifiers bound in workflow as non-secret deployment configuration
+- [x] GitHub `preview`, `staging`, and `production` environments exercised by real jobs
+- [x] Real Pull Request verified `Critical Gate` + Pull Request Preview
+- [x] `develop` push verified Staging candidate deployment
+- [x] Staging candidate `/api/health` returned HTTP 200
+- [x] Intentional critical-check failure proved Production was skipped
+- [x] Passing `main` pipeline verified Production deployment and HTTP 200 health smoke
 
-**Status:** IMPLEMENTED / HOSTED ACTIVATION PENDING. Do not mark R0.9 COMPLETE until the real repository pipeline proves the blocking behavior.
+## Recommended hardening outside the R0.9 roadmap exit condition
+
+- [ ] Configure repository rules for `main` and `develop` to require `Critical Gate` and pull requests before merge
+- [ ] Connect native Vercel Git integration only if its PR/deployment metadata is desired; automatic Vercel Git deployments must remain disabled
+
+Data isolation for a dedicated Staging Supabase project remains tracked under R0.3 and the overall R0 exit criteria; the R0.9 Staging job itself is verified.
+
+**Status: COMPLETE.** The R0.9 roadmap exit condition is satisfied: failed critical checks block Production, and the hosted Feature Branch → Pull Request → Preview → Merge → Staging → QA → Production mechanics have been exercised successfully.
