@@ -7,25 +7,77 @@ const rank: Record<Level, number> = {
   error: 40
 };
 
-const blockedKeys = new Set([
+const blockedKeyFragments = [
   "token",
-  "accessToken",
-  "refreshToken",
+  "secret",
+  "password",
   "authorization",
   "cookie",
-  "telegramBotToken",
-  "serviceRoleKey",
-  "password",
-  "secret"
-]);
+  "apikey",
+  "servicerolekey",
+  "clientsecret",
+  "sessionsecret",
+  "codeverifier",
+  "idtoken"
+];
 
-function sanitize(input: Record<string, unknown> = {}) {
-  return Object.fromEntries(
-    Object.entries(input).map(([key, value]) => [
+function normalizedKey(key: string) {
+  return key.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function isSensitiveKey(key: string) {
+  const normalized = normalizedKey(key);
+  return blockedKeyFragments.some((fragment) => normalized.includes(fragment));
+}
+
+function redactCredentialLikeString(value: string) {
+  return value
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/\bBasic\s+[A-Za-z0-9+/]+=*/gi, "Basic [REDACTED]")
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[REDACTED_JWT]");
+}
+
+function sanitizeValue(value: unknown, seen: WeakSet<object>): unknown {
+  if (typeof value === "string") return redactCredentialLikeString(value);
+  if (typeof value === "bigint") return value.toString();
+  if (
+    value === null ||
+    value === undefined ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  ) {
+    return value;
+  }
+
+  if (value instanceof Error) {
+    return {
+      name: value.name,
+      message: redactCredentialLikeString(value.message)
+    };
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeValue(item, seen));
+  }
+
+  if (typeof value === "object") {
+    if (seen.has(value)) return "[CIRCULAR]";
+    seen.add(value);
+
+    const entries = Object.entries(value as Record<string, unknown>).map(([key, entry]) => [
       key,
-      blockedKeys.has(key) ? "[REDACTED]" : value
-    ])
-  );
+      isSensitiveKey(key) ? "[REDACTED]" : sanitizeValue(entry, seen)
+    ]);
+    return Object.fromEntries(entries);
+  }
+
+  return String(value);
+}
+
+export function sanitizeLogMetadata(
+  input: Record<string, unknown> = {}
+): Record<string, unknown> {
+  return sanitizeValue(input, new WeakSet<object>()) as Record<string, unknown>;
 }
 
 function configuredLevel(): Level {
@@ -44,7 +96,7 @@ export function log(
     timestamp: new Date().toISOString(),
     level,
     event,
-    ...sanitize(metadata)
+    ...sanitizeLogMetadata(metadata)
   };
 
   const line = JSON.stringify(payload);
