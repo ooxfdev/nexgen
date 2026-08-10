@@ -20,7 +20,7 @@ State: **IN_PROGRESS**
 | R0.9 CI/CD | COMPLETE | Hosted PR Preview, develop Staging candidate, failed-gate Production block, passing gated Production deploy and health smoke all verified |
 | R0.10 Feature Flags | COMPLETE | Typed definitions, server-only DB adapter, admin/internal beta and deterministic user/percentage rollout verified by hosted CI and Staging |
 | R0.11 Observability | COMPLETE | Correlated structured request telemetry, recursive secret redaction, slow/failure events, health check and protected Production runtime proof verified |
-| R0.12 Security Baseline | IMPLEMENTED / hosted verification pending | Executable crypto/tamper tests, login-CSRF hardening, mutation-origin guards, live RLS/advisor evidence |
+| R0.12 Security Baseline | COMPLETE | Executable crypto/tamper tests, OIDC/login-CSRF hardening, cross-site mutation rejection, hosted Staging proof, live RLS and zero Security Advisor findings |
 | R0.13 Backup / Recovery | DOCUMENTED / restore drill pending | Recovery runbook |
 
 ## R0 Exit Criteria
@@ -31,7 +31,7 @@ Blocked external verification:
 
 - The zero-cost bootstrap topology uses local/CI Development and the existing Nexgen cloud data project for hosted QA; a separate Production data environment is still pending.
 - Telegram OIDC credentials are configured in Vercel Preview and real member/non-member/join/leave E2E has passed.
-- CI/CD Staging candidate deployment and health smoke pass, but R0.3 still requires Staging to be testable without touching a separate Production data environment.
+- CI/CD Staging candidate deployment and health/security smoke pass, but R0.3 still requires Staging to be testable without touching a separate Production data environment.
 - Backup/restore drill still requires its non-production recreate/restore proof.
 
 ## R0.9 hosted validation — 2026-08-10
@@ -72,14 +72,19 @@ R0.10 is **COMPLETE** because the roadmap exit test and the server-side rollout 
 
 R0.11 is **COMPLETE** because a failed important Production request is now directly investigable from hosted runtime telemetry by correlation ID without exposing credential material.
 
-## R0.12 implementation evidence — 2026-08-10
+## R0.12 hosted validation — 2026-08-10
 
-- Source review covered Telegram authentication, signed sessions, membership access, admin authorization, rate limiting, server-side Supabase access, RLS migrations, storage state, observability and user-controlled rendering surfaces.
+- Security review covered Telegram authentication, signed sessions, membership access, admin authorization, rate limiting, server-side Supabase access, RLS migrations, storage state, observability and user-controlled rendering surfaces.
 - The legacy Telegram Login Widget callback is retired as a session-creation path and now bridges to OIDC so browser login always uses state + PKCE + nonce.
 - Mini App login, membership recheck and logout reject explicit cross-site browser mutation metadata.
 - Executable tests exercise valid and tampered Telegram HMAC payloads, stale/future authorization timestamps, signed-session tampering/expiry and mutation-origin decisions.
-- Live Development database evidence shows RLS on all 12 core tables, browser privileges restricted to the role/permission catalog, no active Storage buckets, and zero Supabase Security Advisor findings.
+- PR #15 passed Application Quality, Migration Replay, `Critical Gate` and Pull Request Preview before merge.
+- The resulting `develop` commit `cb7a754c832788369af6ce126abe65ff9e7626da` passed Application Quality, Migration Replay, `Critical Gate` and Staging Deployment.
+- Vercel deployment `dpl_HsogtBka9nzHxzkePy9FBGcss2ES` is `READY` for that exact Staging commit.
+- Protected runtime proof returned: health 200, legacy Telegram bridge 307 to OIDC without a Nexgen session cookie, Mini App cross-site POST 403, membership recheck cross-site POST 403, logout cross-site POST 403, and unauthenticated admin ping 401.
+- The proof used GitHub Actions secret masking and emitted no credential values.
+- Supabase Security Advisor was re-run after hosted proof and returned zero findings.
 
-R0.12 remains **IMPLEMENTED / hosted verification pending** until the hardened branch passes PR Preview and `develop` Staging proof, followed by protected runtime security smoke and a final advisor check.
+R0.12 is **COMPLETE** because the reviewed R0 surface has no unresolved P0 security issue and its critical browser/auth/data boundaries are backed by executable plus hosted evidence.
 
 R0 Foundation overall remains **IN_PROGRESS** until all Foundation exit criteria pass.
