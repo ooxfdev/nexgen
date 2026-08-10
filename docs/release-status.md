@@ -10,7 +10,7 @@ State: **IN_PROGRESS**
 | Part | Status | Notes |
 |---|---|---|
 | R0.1 Repository Audit | COMPLETE | New-repo assessment documented |
-| R0.2 Architecture Foundation | IMPLEMENTED / verification pending | Boundaries, ADRs, dependency rules added |
+| R0.2 Architecture Foundation | COMPLETE | Modular Monolith docs/ADRs present; module-boundary guard and promoted production build verified |
 | R0.3 Environment Isolation | BOOTSTRAP MODE / dedicated Production pending | Local/CI Development + cloud hosted QA; dedicated Staging/Production data isolation remains pending |
 | R0.4 Database Foundation | DEVELOPMENT VERIFIED | Four versioned migrations applied; RLS/security advisors verified in Development |
 | R0.5 Telegram Identity | COMPLETE | Telegram OIDC login + real Member / Non-member / Join / Leave E2E verified against Development |
@@ -31,7 +31,16 @@ Remaining Foundation blockers / verification:
 
 - The zero-cost bootstrap topology uses local/CI Development and the existing Nexgen cloud data project for hosted QA; R0.3 still lacks a separate Production data environment and permanent Staging/Production isolation.
 - Production runtime configuration is not ready for public traffic; fresh Production-only credentials and secret rotation belong to the R0.3 launch transition.
-- Any Foundation part still marked as verification-pending in the status table must be resolved before the overall R0 exit decision.
+
+## R0.2 architecture validation — 2026-08-10
+
+- `docs/architecture/overview.md` documents the Modular Monolith structure, R0 module boundaries and source-of-truth ownership.
+- `docs/architecture/dependencies.md` documents allowed dependency direction and the rule that Core cannot depend on feature modules.
+- ADR `0001-modular-monolith.md` and ADR `0002-shared-engine-ownership.md` satisfy the roadmap architecture decisions.
+- Promoted `main` commit `3a1cd8487b7342ef759d641634f0ca231559a40d` passed Application Quality in run `31403994015`, including Foundation verification, Module boundaries, unit/contract tests, ESLint, TypeScript and Next.js production build.
+- The architecture verification record is maintained in `docs/architecture/verification.md`.
+
+R0.2 is **COMPLETE** because the required architecture deliverables exist and the current promoted codebase passes executable module-boundary and production-build validation.
 
 ## R0.9 hosted validation — 2026-08-10
 
