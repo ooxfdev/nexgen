@@ -73,4 +73,14 @@ For a failed important request:
 
 Automated tests verify recursive redaction, correlation propagation, failure events, slow-request events, important-route instrumentation and the health-check contract.
 
-Hosted proof additionally triggers a safe failed Telegram OIDC callback without credentials, then confirms its correlated error event can be found in Vercel Runtime Logs without secret material. That hosted proof satisfies the roadmap exit condition.
+Hosted proof on 2026-08-10 used the protected Production deployment for commit `84fcddba6ff67468dd3612708d16960400493204` without disabling Vercel Deployment Protection:
+
+1. `vercel curl` returned HTTP 200 from `/api/health`.
+2. A safe Telegram OIDC callback with no OAuth credentials returned the existing HTTP 307 rejection behavior.
+3. The response echoed `x-nexgen-request-id: r011-proof-84fcddba-20260810`.
+4. Vercel Runtime Logs for the same Production deployment contained both `telegram.oidc_callback.started` and `telegram.oidc_callback.failed` with that exact request ID.
+5. The failed event carried method, pathname, status, duration and a safe configuration error. It exposed only the missing variable name, not its value, and contained no token, cookie, OAuth code, PKCE verifier or other authentication material.
+
+This proof satisfies the R0.11 exit condition: a failed important request can be investigated from hosted runtime telemetry using a correlation ID without leaking credentials.
+
+The proof also surfaced a separate environment-readiness defect: `NEXGEN_SESSION_SECRET` is absent from the current Production runtime configuration. Track and remediate that under R0.3 Environment Isolation / Production readiness rather than weakening the observability contract.
