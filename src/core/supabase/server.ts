@@ -1,1 +1,0 @@
-import {createClient} from '@supabase/supabase-js';import{config}from'@/core/config/env';export const serviceDb=()=>createClient(config.supabaseUrl,config.serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});

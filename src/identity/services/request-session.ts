@@ -1,1 +1,11 @@
-import type{NextRequest}from'next/server';import{parseSessionToken,SESSION_COOKIE}from'./session';export function requireRequestSession(r:NextRequest){const s=parseSessionToken(r.cookies.get(SESSION_COOKIE)?.value);if(!s)throw new Error('UNAUTHORIZED');return s}
+import { NextRequest } from "next/server";
+import { getServerEnv } from "@/core/config/env";
+import { SESSION_COOKIE, verifySessionToken } from "./session";
+
+export function requireRequestSession(request: NextRequest) {
+  const env = getServerEnv();
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const session = token ? verifySessionToken(token, env.sessionSecret) : null;
+  if (!session) throw new Error("UNAUTHORIZED");
+  return session;
+}
