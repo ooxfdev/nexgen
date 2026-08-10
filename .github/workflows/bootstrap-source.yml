@@ -1,0 +1,56 @@
+name: Bootstrap Nexgen source tree
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.bootstrap/r09-source.tar.gz.b64'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nexgen-source-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Detect bootstrap payload
+        id: payload
+        shell: bash
+        run: |
+          if [ -f .bootstrap/r09-source.tar.gz.b64 ]; then
+            echo 'present=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'present=false' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify and extract source tree
+        if: steps.payload.outputs.present == 'true'
+        shell: bash
+        run: |
+          base64 --decode .bootstrap/r09-source.tar.gz.b64 > /tmp/nexgen-r09-source.tar.gz
+          echo '2ff8963e9220bda4a62bf50485b049aeac16457594f37752f7064f298c03594c  /tmp/nexgen-r09-source.tar.gz' | sha256sum --check --strict
+          tar -xzf /tmp/nexgen-r09-source.tar.gz -C .
+          rm -f .bootstrap/r09-source.tar.gz.b64 .bootstrap/source.part00
+
+      - name: Commit reconstructed source
+        if: steps.payload.outputs.present == 'true'
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'Source tree already current.'
+            exit 0
+          fi
+          git commit -m 'feat: bootstrap Nexgen R0 source tree'
+          git push origin main
