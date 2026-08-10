@@ -41,6 +41,7 @@ jobs:
           base64 --decode /tmp/nexgen-r09-source.tar.gz.b64 > /tmp/nexgen-r09-source.tar.gz
           echo '2ff8963e9220bda4a62bf50485b049aeac16457594f37752f7064f298c03594c  /tmp/nexgen-r09-source.tar.gz' | sha256sum --check --strict
           tar -xzf /tmp/nexgen-r09-source.tar.gz -C .
+          git checkout HEAD -- .github/workflows/ci.yml
           rm -rf .bootstrap/r09 .bootstrap/r09.ready .bootstrap/r09-source.tar.gz.b64 .bootstrap/source.part00
 
       - name: Commit reconstructed source
