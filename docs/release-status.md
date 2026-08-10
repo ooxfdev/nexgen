@@ -11,13 +11,13 @@ State: **IN_PROGRESS**
 |---|---|---|
 | R0.1 Repository Audit | COMPLETE | New-repo assessment documented |
 | R0.2 Architecture Foundation | IMPLEMENTED / verification pending | Boundaries, ADRs, dependency rules added |
-| R0.3 Environment Isolation | DEVELOPMENT CONNECTED / Staging+Production pending | Dedicated Nexgen Development exists; Staging/Production still required |
+| R0.3 Environment Isolation | DEVELOPMENT CONNECTED / Staging+Production pending | Dedicated Nexgen Development exists; dedicated Staging/Production data isolation still required |
 | R0.4 Database Foundation | DEVELOPMENT VERIFIED | Four versioned migrations applied; RLS/security advisors verified in Development |
 | R0.5 Telegram Identity | COMPLETE | Telegram OIDC login + real Member / Non-member / Join / Leave E2E verified against Development |
 | R0.6 Permission Engine | COMPLETE | Central request permission guard + live Member 403 / unauthenticated 401 smoke + Development role/privilege validation |
 | R0.7 Internationalization Foundation | COMPLETE | English-first locale architecture, normalized international preferences, Intl formatting, public-string guard, hosted TypeScript/build + Preview runtime smoke verified |
 | R0.8 Design System | COMPLETE | Shared primitives, tokens, responsive shell, accessibility/state foundations, enforcement tests |
-| R0.9 CI/CD | HOSTED VALIDATION IN PROGRESS | GitHub repo active; Application Quality, migration replay and Critical Gate have passed; package-lock.json committed; final Production deployment recheck in progress |
+| R0.9 CI/CD | COMPLETE | Hosted PR Preview, develop Staging candidate, failed-gate Production block, passing gated Production deploy and health smoke all verified |
 | R0.10 Feature Flags | IMPLEMENTED (server evaluator) | DB-backed evaluator contract |
 | R0.11 Observability | IMPLEMENTED (baseline) | Structured logger + health endpoint |
 | R0.12 Security Baseline | DOCUMENTED / external verification pending | RLS/auth/security checklist |
@@ -29,20 +29,22 @@ R0 must **not** be marked COMPLETE yet.
 
 Blocked external verification:
 
-- Development Supabase is connected and verified; dedicated Staging and Production environments are still pending.
+- Development Supabase is connected and verified; dedicated Staging and Production data environments are still pending.
 - Telegram OIDC credentials are configured in Vercel Preview and real member/non-member/join/leave E2E has passed.
-- Vercel Preview runtime smoke has passed; a formal isolated Staging environment and staging smoke remain pending.
+- CI/CD Staging candidate deployment and HTTP health smoke now pass, but R0.3 still requires a dedicated Staging data environment that cannot touch Production.
 - Backup/restore drill still requires a suitable non-production recovery target.
 
 ## R0.9 hosted validation — 2026-08-10
 
-- GitHub repository `ooxfdev/nexgen` is active with the full R0 source tree.
-- GitHub Actions Application Quality passed: foundation verification, module boundaries, i18n guard, design-system guard, CI/CD contract guard, migration static guard, **50/50 tests**, ESLint, TypeScript and Next.js production build.
-- Supabase Migration Replay passed from a fresh local database.
-- Critical Gate passed when all critical checks passed.
-- A previous failing production-build run proved the gate behavior: Critical Gate failed and Production Deployment was skipped.
-- `package-lock.json` is now committed with lockfileVersion 3 after generation on a GitHub-hosted Node 22 runner.
-- The lockfile bootstrap workflow was hardened to rebase before pushing so concurrent `main` updates do not lose the generated lockfile.
-- Final R0.9 Production deployment recheck is now running from this status commit.
+- GitHub repository `ooxfdev/nexgen` is active with the full R0 source tree and committed dependency lock.
+- Application Quality passed foundation verification, module boundaries, i18n guard, design-system guard, CI/CD contract guard, migration static guard, 50/50 tests, ESLint, TypeScript and Next.js production build.
+- Supabase Migration Replay passed from an empty local database on GitHub Actions.
+- A failing production-build run proved the negative path: `Critical Gate` failed and Production Deployment was skipped.
+- A passing `main` run proved the positive path: `Critical Gate` passed, Vercel linked/pulled configuration, built the exact Production artifact and deployed it successfully; Vercel reported Production `READY` and `/api/health` returned HTTP 200.
+- Real PR #1 from `ci/r09-hosted-proof` to `develop` passed `Critical Gate` and Pull Request Preview; Vercel created a READY Preview deployment.
+- The PR was merged to `develop`; the resulting push passed Application Quality, Migration Replay, Critical Gate and Staging Deployment. The Vercel Staging candidate was READY and `/api/health` returned HTTP 200.
+- Vercel automatic Git deployments remain disabled, so the workflow gate remains the deployment authority.
 
-R0.9 remains **IN_PROGRESS** until the final Production deployment path is verified. R0 Foundation overall remains **IN_PROGRESS**.
+R0.9 is **COMPLETE** because the roadmap exit condition is proven: failed critical checks block Production. Repository branch rules requiring `Critical Gate` remain recommended defense-in-depth hardening, not an R0.9 exit blocker.
+
+R0 Foundation overall remains **IN_PROGRESS** until all Foundation exit criteria pass.
