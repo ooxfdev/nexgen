@@ -24,14 +24,14 @@ jobs:
       - name: Verify protected Production health
         shell: bash
         run: |
-          npx vercel@58.1.0 --token="$VERCEL_TOKEN" curl /api/health -- -sS -o /tmp/health.json
+          npx vercel@58.1.0 curl /api/health -- -sS -o /tmp/health.json
           cat /tmp/health.json
           grep -q '"status":"ok"' /tmp/health.json
           grep -q '"service":"nexgen-web"' /tmp/health.json
       - name: Trigger safe failed important request with correlation ID
         shell: bash
         run: |
-          npx vercel@58.1.0 --token="$VERCEL_TOKEN" curl /api/auth/telegram/oidc/callback -- \
+          npx vercel@58.1.0 curl /api/auth/telegram/oidc/callback -- \
             -sS -D /tmp/headers.txt -o /tmp/body.txt \
             -H "x-nexgen-request-id: $PROOF_REQUEST_ID"
           tr -d '\r' < /tmp/headers.txt > /tmp/headers.clean
