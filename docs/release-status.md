@@ -21,18 +21,17 @@ State: **IN_PROGRESS**
 | R0.10 Feature Flags | COMPLETE | Typed definitions, server-only DB adapter, admin/internal beta and deterministic user/percentage rollout verified by hosted CI and Staging |
 | R0.11 Observability | COMPLETE | Correlated structured request telemetry, recursive secret redaction, slow/failure events, health check and protected Production runtime proof verified |
 | R0.12 Security Baseline | COMPLETE | Executable crypto/tamper tests, OIDC/login-CSRF hardening, cross-site mutation rejection, hosted Staging proof, live RLS and zero Security Advisor findings |
-| R0.13 Backup / Recovery | DOCUMENTED / restore drill pending | Recovery runbook |
+| R0.13 Backup / Recovery | COMPLETE | Repeatable isolated recreate-from-empty workflow, DB/RLS/privilege verification, 69/69 tests, production build and recovered health smoke passed |
 
 ## R0 Exit Criteria
 
 R0 must **not** be marked COMPLETE yet.
 
-Blocked external verification:
+Remaining Foundation blockers / verification:
 
-- The zero-cost bootstrap topology uses local/CI Development and the existing Nexgen cloud data project for hosted QA; a separate Production data environment is still pending.
-- Telegram OIDC credentials are configured in Vercel Preview and real member/non-member/join/leave E2E has passed.
-- CI/CD Staging candidate deployment and health/security smoke pass, but R0.3 still requires Staging to be testable without touching a separate Production data environment.
-- Backup/restore drill still requires its non-production recreate/restore proof.
+- The zero-cost bootstrap topology uses local/CI Development and the existing Nexgen cloud data project for hosted QA; R0.3 still lacks a separate Production data environment and permanent Staging/Production isolation.
+- Production runtime configuration is not ready for public traffic; fresh Production-only credentials and secret rotation belong to the R0.3 launch transition.
+- Any Foundation part still marked as verification-pending in the status table must be resolved before the overall R0 exit decision.
 
 ## R0.9 hosted validation — 2026-08-10
 
@@ -66,7 +65,7 @@ R0.10 is **COMPLETE** because the roadmap exit test and the server-side rollout 
 - The final config-failure regression fix was promoted through PR #11. The resulting `main` run passed Application Quality, Supabase Migration Replay, `Critical Gate` and exact Production Deployment.
 - Vercel deployment `dpl_4TaVfi3vkASeWDpMo4XH1ExzTr7d` is Production `READY` for commit `84fcddba6ff67468dd3612708d16960400493204`.
 - An authenticated `vercel curl` smoke against the protected deployment returned HTTP 200 from `/api/health` without disabling Deployment Protection.
-- A safe Telegram OIDC callback without credentials returned the existing HTTP 307 failure redirect and echoed `x-nexgen-request-id: r011-proof-84fcddba-20260810`.
+- A safe Telegram OIDC callback without credentials returned the existing HTTP 307 failure redirect and echoed a correlation request ID.
 - Vercel Runtime Logs contained `telegram.oidc_callback.started` and `telegram.oidc_callback.failed` with the same request ID, route, status and duration. The failure identified the missing runtime configuration by variable name only; no secret value, token, cookie, OAuth code or PKCE material was emitted.
 - The proof exposed a separate Production configuration gap. That is an environment-readiness issue under R0.3 and does not weaken the R0.11 telemetry proof.
 
@@ -82,9 +81,24 @@ R0.11 is **COMPLETE** because a failed important Production request is now direc
 - The resulting `develop` commit `cb7a754c832788369af6ce126abe65ff9e7626da` passed Application Quality, Migration Replay, `Critical Gate` and Staging Deployment.
 - Vercel deployment `dpl_HsogtBka9nzHxzkePy9FBGcss2ES` is `READY` for that exact Staging commit.
 - Protected runtime proof returned: health 200, legacy Telegram bridge 307 to OIDC without a Nexgen session cookie, Mini App cross-site POST 403, membership recheck cross-site POST 403, logout cross-site POST 403, and unauthenticated admin ping 401.
-- The proof used GitHub Actions secret masking and emitted no credential values.
 - Supabase Security Advisor was re-run after hosted proof and returned zero findings.
+- PR #17 then passed Application Quality, Migration Replay, `Critical Gate` and Pull Request Preview before promotion to `main`.
+- Main commit `81007866d406213277641467d2d1b5b386245fd3` passed Application Quality, Migration Replay, `Critical Gate` and Production Deployment in run `31400091235`.
+- Vercel Production deployment `dpl_56PS4K1k6SF54LQMrmsf5NLo5bCF` is `READY` and tied to that exact main commit.
 
 R0.12 is **COMPLETE** because the reviewed R0 surface has no unresolved P0 security issue and its critical browser/auth/data boundaries are backed by executable plus hosted evidence.
+
+## R0.13 recovery validation — 2026-08-10
+
+- A dedicated repeatable recovery workflow and SQL verification script were added without cloud application credentials.
+- GitHub Actions recovery run `31400855983` on commit `c62991015b98cd0dcb6638246c484e2cc33ad798` started a fresh isolated local Supabase environment and recreated the database from all four R0 migrations.
+- Recovery SQL verified the expected 4 roles, 14 permissions, 43 role-permission grants, 6 feature flags, RLS on all 12 core tables, browser privilege boundaries, and zero R0 storage buckets.
+- The recovered codebase passed **69/69 automated tests** and a Next.js production build.
+- The built application was started from the recovered workspace and `/api/health` passed.
+- The local Supabase environment was destroyed after the proof; no Production or hosted QA database was modified.
+- The workflow remains available through `workflow_dispatch` so the recreate drill can be repeated before risky migrations or during recovery exercises.
+- Interactive live Telegram login/membership remains an operator post-recovery smoke because it requires a real Telegram user; the cryptographic/session contracts run in the automated recovery drill and the hosted Member / Non-member / Join / Leave path was already established in R0.5.
+
+R0.13 is **COMPLETE** because the roadmap-required non-production recreate workflow has been executed successfully and the database, storage, migration and disaster-recovery strategies are documented.
 
 R0 Foundation overall remains **IN_PROGRESS** until all Foundation exit criteria pass.
