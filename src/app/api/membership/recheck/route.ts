@@ -5,6 +5,7 @@ import {
   observeRequest
 } from "@/core/observability/request";
 import { rateLimit, requestFingerprint } from "@/core/security/rate-limit";
+import { isTrustedMutationOrigin } from "@/core/security/request-origin";
 import { destinationForMembership } from "@/identity/services/authenticate-telegram";
 import { resolveMembershipAccess } from "@/identity/services/access";
 import { SESSION_COOKIE, verifySessionToken } from "@/identity/services/session";
@@ -41,6 +42,15 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    if (!isTrustedMutationOrigin(request.headers, request.nextUrl.origin)) {
+      return fail(
+        NextResponse.json({ error: "invalid_origin" }, { status: 403 }),
+        new Error("MUTATION_ORIGIN_REJECTED"),
+        403,
+        { outcome: "invalid_origin" }
+      );
+    }
+
     const env = getServerEnv();
     const token = request.cookies.get(SESSION_COOKIE)?.value;
     const session = token ? verifySessionToken(token, env.sessionSecret) : null;

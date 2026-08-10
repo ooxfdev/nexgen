@@ -11,7 +11,7 @@ State: **IN_PROGRESS**
 |---|---|---|
 | R0.1 Repository Audit | COMPLETE | New-repo assessment documented |
 | R0.2 Architecture Foundation | IMPLEMENTED / verification pending | Boundaries, ADRs, dependency rules added |
-| R0.3 Environment Isolation | DEVELOPMENT CONNECTED / Staging+Production pending | Dedicated Nexgen Development exists; dedicated Staging/Production data isolation still required |
+| R0.3 Environment Isolation | BOOTSTRAP MODE / dedicated Production pending | Local/CI Development + cloud hosted QA; dedicated Staging/Production data isolation remains pending |
 | R0.4 Database Foundation | DEVELOPMENT VERIFIED | Four versioned migrations applied; RLS/security advisors verified in Development |
 | R0.5 Telegram Identity | COMPLETE | Telegram OIDC login + real Member / Non-member / Join / Leave E2E verified against Development |
 | R0.6 Permission Engine | COMPLETE | Central request permission guard + live Member 403 / unauthenticated 401 smoke + Development role/privilege validation |
@@ -20,7 +20,7 @@ State: **IN_PROGRESS**
 | R0.9 CI/CD | COMPLETE | Hosted PR Preview, develop Staging candidate, failed-gate Production block, passing gated Production deploy and health smoke all verified |
 | R0.10 Feature Flags | COMPLETE | Typed definitions, server-only DB adapter, admin/internal beta and deterministic user/percentage rollout verified by hosted CI and Staging |
 | R0.11 Observability | COMPLETE | Correlated structured request telemetry, recursive secret redaction, slow/failure events, health check and protected Production runtime proof verified |
-| R0.12 Security Baseline | DOCUMENTED / external verification pending | RLS/auth/security checklist |
+| R0.12 Security Baseline | COMPLETE | Executable crypto/tamper tests, OIDC/login-CSRF hardening, cross-site mutation rejection, hosted Staging proof, live RLS and zero Security Advisor findings |
 | R0.13 Backup / Recovery | DOCUMENTED / restore drill pending | Recovery runbook |
 
 ## R0 Exit Criteria
@@ -29,10 +29,10 @@ R0 must **not** be marked COMPLETE yet.
 
 Blocked external verification:
 
-- Development Supabase is connected and verified; dedicated Staging and Production data environments are still pending.
+- The zero-cost bootstrap topology uses local/CI Development and the existing Nexgen cloud data project for hosted QA; a separate Production data environment is still pending.
 - Telegram OIDC credentials are configured in Vercel Preview and real member/non-member/join/leave E2E has passed.
-- CI/CD Staging candidate deployment and HTTP health smoke now pass, but R0.3 still requires a dedicated Staging data environment that cannot touch Production.
-- Backup/restore drill still requires a suitable non-production recovery target.
+- CI/CD Staging candidate deployment and health/security smoke pass, but R0.3 still requires Staging to be testable without touching a separate Production data environment.
+- Backup/restore drill still requires its non-production recreate/restore proof.
 
 ## R0.9 hosted validation — 2026-08-10
 
@@ -68,8 +68,23 @@ R0.10 is **COMPLETE** because the roadmap exit test and the server-side rollout 
 - An authenticated `vercel curl` smoke against the protected deployment returned HTTP 200 from `/api/health` without disabling Deployment Protection.
 - A safe Telegram OIDC callback without credentials returned the existing HTTP 307 failure redirect and echoed `x-nexgen-request-id: r011-proof-84fcddba-20260810`.
 - Vercel Runtime Logs contained `telegram.oidc_callback.started` and `telegram.oidc_callback.failed` with the same request ID, route, status and duration. The failure identified the missing runtime configuration by variable name only; no secret value, token, cookie, OAuth code or PKCE material was emitted.
-- The proof exposed a separate Production configuration gap: `NEXGEN_SESSION_SECRET` is not currently present in the Production runtime environment. That is an environment-readiness issue under R0.3 and does not weaken the R0.11 telemetry proof.
+- The proof exposed a separate Production configuration gap. That is an environment-readiness issue under R0.3 and does not weaken the R0.11 telemetry proof.
 
 R0.11 is **COMPLETE** because a failed important Production request is now directly investigable from hosted runtime telemetry by correlation ID without exposing credential material.
+
+## R0.12 hosted validation — 2026-08-10
+
+- Security review covered Telegram authentication, signed sessions, membership access, admin authorization, rate limiting, server-side Supabase access, RLS migrations, storage state, observability and user-controlled rendering surfaces.
+- The legacy Telegram Login Widget callback is retired as a session-creation path and now bridges to OIDC so browser login always uses state + PKCE + nonce.
+- Mini App login, membership recheck and logout reject explicit cross-site browser mutation metadata.
+- Executable tests exercise valid and tampered Telegram HMAC payloads, stale/future authorization timestamps, signed-session tampering/expiry and mutation-origin decisions.
+- PR #15 passed Application Quality, Migration Replay, `Critical Gate` and Pull Request Preview before merge.
+- The resulting `develop` commit `cb7a754c832788369af6ce126abe65ff9e7626da` passed Application Quality, Migration Replay, `Critical Gate` and Staging Deployment.
+- Vercel deployment `dpl_HsogtBka9nzHxzkePy9FBGcss2ES` is `READY` for that exact Staging commit.
+- Protected runtime proof returned: health 200, legacy Telegram bridge 307 to OIDC without a Nexgen session cookie, Mini App cross-site POST 403, membership recheck cross-site POST 403, logout cross-site POST 403, and unauthenticated admin ping 401.
+- The proof used GitHub Actions secret masking and emitted no credential values.
+- Supabase Security Advisor was re-run after hosted proof and returned zero findings.
+
+R0.12 is **COMPLETE** because the reviewed R0 surface has no unresolved P0 security issue and its critical browser/auth/data boundaries are backed by executable plus hosted evidence.
 
 R0 Foundation overall remains **IN_PROGRESS** until all Foundation exit criteria pass.

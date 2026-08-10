@@ -2,11 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerEnv } from "@/core/config/env";
 import { log } from "@/core/observability/logger";
 import { rateLimit, requestFingerprint } from "@/core/security/rate-limit";
+import { isTrustedMutationOrigin } from "@/core/security/request-origin";
 import { authenticateTelegramIdentity } from "@/identity/services/authenticate-telegram";
 import { SESSION_COOKIE } from "@/identity/services/session";
 import { verifyTelegramMiniAppInitData } from "@/identity/services/telegram-verification";
 
 export async function POST(request: NextRequest) {
+  if (!isTrustedMutationOrigin(request.headers, request.nextUrl.origin)) {
+    return NextResponse.json({ error: "invalid_origin" }, { status: 403 });
+  }
+
   const env = getServerEnv();
   const limit = rateLimit({
     key: requestFingerprint(request.headers, "telegram-mini-app-login"),
