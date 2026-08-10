@@ -1,0 +1,40 @@
+name: R0.11 Runtime Proof
+
+on:
+  push:
+    branches: [r0.11-runtime-proof]
+
+permissions:
+  contents: read
+
+jobs:
+  prove-observability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      PROOF_REQUEST_ID: r011-proof-20260810-001
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Link protected Production project
+        run: npx vercel@58.1.0 link --yes --project nexgen-r0-preview --scope oxfdev --token="$VERCEL_TOKEN"
+      - name: Verify protected Production health
+        shell: bash
+        run: |
+          npx vercel@58.1.0 curl /api/health --token="$VERCEL_TOKEN" -- -sS -o /tmp/health.json
+          cat /tmp/health.json
+          grep -q '"status":"ok"' /tmp/health.json
+          grep -q '"service":"nexgen-web"' /tmp/health.json
+      - name: Trigger safe failed important request with correlation ID
+        shell: bash
+        run: |
+          npx vercel@58.1.0 curl /api/auth/telegram/oidc/callback --token="$VERCEL_TOKEN" -- \
+            -sS -D /tmp/headers.txt -o /tmp/body.txt \
+            -H "x-nexgen-request-id: $PROOF_REQUEST_ID"
+          tr -d '\r' < /tmp/headers.txt > /tmp/headers.clean
+          cat /tmp/headers.clean
+          grep -qi "^x-nexgen-request-id: $PROOF_REQUEST_ID$" /tmp/headers.clean
+          grep -qi '^location: .*telegram_oidc_failed' /tmp/headers.clean
