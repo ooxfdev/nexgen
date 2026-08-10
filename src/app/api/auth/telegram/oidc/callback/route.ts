@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerEnv, getTelegramOidcEnv } from "@/core/config/env";
-import { log } from "@/core/observability/logger";
+import {
+  attachRequestId,
+  observeRequest
+} from "@/core/observability/request";
 import { authenticateTelegramIdentity } from "@/identity/services/authenticate-telegram";
 import { SESSION_COOKIE } from "@/identity/services/session";
 import {
@@ -27,6 +30,13 @@ export async function GET(request: NextRequest) {
   const env = getServerEnv();
   const oidc = getTelegramOidcEnv();
   const failureUrl = new URL("/auth/telegram", env.appUrl);
+  const observation = observeRequest({
+    event: "telegram.oidc_callback",
+    method: request.method,
+    path: request.nextUrl.pathname,
+    headers: request.headers,
+    slowThresholdMs: 2_000
+  });
 
   try {
     const code = request.nextUrl.searchParams.get("code") ?? "";
@@ -90,18 +100,19 @@ export async function GET(request: NextRequest) {
     });
     clearOidcCookies(response);
 
-    log("info", "telegram.oidc.success", {
+    observation.complete(307, {
       userId: result.userId,
-      membership: result.membership
+      membership: result.membership,
+      outcome: "authenticated"
     });
+    attachRequestId(response.headers, observation.requestId);
     return response;
   } catch (error) {
-    log("warn", "telegram.oidc.failed", {
-      reason: error instanceof Error ? error.message : "unknown"
-    });
+    observation.fail(error, 307, { outcome: "rejected" });
     failureUrl.searchParams.set("error", "telegram_oidc_failed");
     const response = NextResponse.redirect(failureUrl);
     clearOidcCookies(response);
+    attachRequestId(response.headers, observation.requestId);
     return response;
   }
 }
