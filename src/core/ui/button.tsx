@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link, { type LinkProps } from "next/link";
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
 import { cx } from "./styles";
 
@@ -52,8 +52,8 @@ export function ButtonLink({
   size = "md",
   className,
   ...props
-}: AnchorHTMLAttributes<HTMLAnchorElement> & {
-  href: string;
+}: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
+  href: LinkProps["href"];
   children: ReactNode;
   variant?: ButtonVariant;
   size?: ButtonSize;
