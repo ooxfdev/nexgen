@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import ts from "typescript";
 
 function loadTypeScriptModule(relativePath) {
@@ -18,7 +18,7 @@ function loadTypeScriptModule(relativePath) {
     cjsModule,
     cjsModule.exports,
     (specifier) => {
-      if (specifier === "node:crypto") return { createHash, createHmac, timingSafeEqual: (a, b) => Buffer.compare(a, b) === 0 };
+      if (specifier === "node:crypto") return { createHash, createHmac, timingSafeEqual };
       throw new Error(`Unexpected runtime dependency: ${specifier}`);
     }
   );
@@ -84,10 +84,11 @@ test("Telegram Web Login verifier rejects stale and excessively future auth date
   }
 });
 
-test("Telegram Mini App verifier accepts valid init data and rejects tampering", () => {
+test("Telegram Mini App verifier accepts valid init data and rejects tampering and stale data", () => {
   const botToken = "test-bot-token";
   const user = { id: 987654321, first_name: "Bob", username: "bob" };
-  const initData = makeMiniAppInitData(user, Math.floor(Date.now() / 1000), botToken);
+  const now = Math.floor(Date.now() / 1000);
+  const initData = makeMiniAppInitData(user, now, botToken);
 
   assert.equal(telegram.verifyTelegramMiniAppInitData(initData, botToken, 300).id, user.id);
 
@@ -96,6 +97,12 @@ test("Telegram Mini App verifier accepts valid init data and rejects tampering",
   assert.throws(
     () => telegram.verifyTelegramMiniAppInitData(tampered.toString(), botToken, 300),
     /TELEGRAM_SIGNATURE_INVALID/
+  );
+
+  const stale = makeMiniAppInitData(user, now - 301, botToken);
+  assert.throws(
+    () => telegram.verifyTelegramMiniAppInitData(stale, botToken, 300),
+    /TELEGRAM_AUTH_EXPIRED/
   );
 });
 
