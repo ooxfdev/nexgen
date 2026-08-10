@@ -15,7 +15,7 @@ function loadFeatureFlagEngine() {
     }
   }).outputText;
 
-  const module = { exports: {} };
+  const cjsModule = { exports: {} };
   const localRequire = (specifier) => {
     if (specifier === "@/core/permissions/engine") {
       return {
@@ -28,12 +28,12 @@ function loadFeatureFlagEngine() {
   };
 
   new Function("module", "exports", "require", transpiled)(
-    module,
-    module.exports,
+    cjsModule,
+    cjsModule.exports,
     localRequire
   );
 
-  return module.exports;
+  return cjsModule.exports;
 }
 
 const { evaluateFeatureFlag } = loadFeatureFlagEngine();
