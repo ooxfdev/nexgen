@@ -15,21 +15,29 @@ const recheckRoute = fs.readFileSync(
   "utf8"
 );
 
-for (const [name, source] of [["web", webRoute], ["mini-app", miniRoute]]) {
-  test(`${name} login uses the shared Telegram authentication orchestrator`, () => {
-    assert.match(source, /authenticateTelegramIdentity/);
-    assert.match(source, /SESSION_COOKIE/);
-  });
-}
+test("legacy Telegram Web Login callback cannot create a session", () => {
+  assert.match(webRoute, /\/api\/auth\/telegram\/oidc\/start/);
+  assert.doesNotMatch(webRoute, /authenticateTelegramIdentity/);
+  assert.doesNotMatch(webRoute, /SESSION_COOKIE/);
+});
 
-test("membership recheck is authenticated, force-refreshes, and returns destination", () => {
+test("Mini App login uses verified shared authentication and mutation-origin guard", () => {
+  assert.match(miniRoute, /verifyTelegramMiniAppInitData/);
+  assert.match(miniRoute, /authenticateTelegramIdentity/);
+  assert.match(miniRoute, /SESSION_COOKIE/);
+  assert.match(miniRoute, /isTrustedMutationOrigin/);
+  assert.match(miniRoute, /invalid_origin/);
+});
+
+test("membership recheck is authenticated, origin-guarded, force-refreshes, and returns destination", () => {
+  assert.match(recheckRoute, /isTrustedMutationOrigin/);
   assert.match(recheckRoute, /verifySessionToken/);
   assert.match(recheckRoute, /force: true/);
   assert.match(recheckRoute, /destinationForMembership/);
   assert.match(recheckRoute, /status: 503/);
 });
 
-test("Telegram login widget is mounted inside its container", () => {
+test("Telegram login widget implementation contains the required Telegram mount attributes", () => {
   const source = fs.readFileSync(
     new URL("../src/identity/components/telegram-login-widget.tsx", import.meta.url),
     "utf8"
@@ -39,8 +47,7 @@ test("Telegram login widget is mounted inside its container", () => {
   assert.match(source, /data-auth-url/);
 });
 
-
-test("authenticated shell shows member identity and uses POST logout", () => {
+test("authenticated shell shows member identity and uses origin-guarded POST logout", () => {
   const shell = fs.readFileSync(
     new URL("../src/core/ui/app-shell.tsx", import.meta.url),
     "utf8"
@@ -56,11 +63,11 @@ test("authenticated shell shows member identity and uses POST logout", () => {
   assert.match(home, /getUserIdentitySummary/);
   assert.match(shell, /identityLabel/);
   assert.match(shell, /action="\/api\/auth\/logout" method="post"/);
+  assert.match(logout, /isTrustedMutationOrigin/);
   assert.match(logout, /response\.cookies\.set\(SESSION_COOKIE/);
   assert.match(logout, /maxAge:\s*0/);
   assert.match(logout, /303/);
 });
-
 
 test("dashboard exposes an explicit force membership recheck control", () => {
   const home = fs.readFileSync(
