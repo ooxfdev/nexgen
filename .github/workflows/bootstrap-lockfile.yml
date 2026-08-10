@@ -2,6 +2,9 @@ name: Bootstrap package lock
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.lockfile-trigger]
 
 permissions:
   contents: write
