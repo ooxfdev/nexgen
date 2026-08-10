@@ -1,0 +1,86 @@
+\set ON_ERROR_STOP on
+
+DO $$
+DECLARE
+  actual integer;
+BEGIN
+  SELECT count(*) INTO actual FROM public.roles;
+  IF actual <> 4 THEN
+    RAISE EXCEPTION 'recovery verification failed: expected 4 roles, got %', actual;
+  END IF;
+
+  SELECT count(*) INTO actual FROM public.permissions;
+  IF actual <> 14 THEN
+    RAISE EXCEPTION 'recovery verification failed: expected 14 permissions, got %', actual;
+  END IF;
+
+  SELECT count(*) INTO actual FROM public.role_permissions;
+  IF actual <> 43 THEN
+    RAISE EXCEPTION 'recovery verification failed: expected 43 role-permission grants, got %', actual;
+  END IF;
+
+  SELECT count(*) INTO actual FROM public.feature_flags;
+  IF actual <> 6 THEN
+    RAISE EXCEPTION 'recovery verification failed: expected 6 feature flags, got %', actual;
+  END IF;
+
+  SELECT count(*) INTO actual
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public'
+    AND c.relname = ANY (ARRAY[
+      'users',
+      'profiles',
+      'roles',
+      'permissions',
+      'role_permissions',
+      'user_roles',
+      'memberships',
+      'user_settings',
+      'feature_flags',
+      'notifications',
+      'audit_logs',
+      'activity_events'
+    ])
+    AND c.relrowsecurity;
+  IF actual <> 12 THEN
+    RAISE EXCEPTION 'recovery verification failed: expected RLS on 12 core tables, got %', actual;
+  END IF;
+
+  SELECT count(*) INTO actual
+  FROM information_schema.role_table_grants
+  WHERE grantee IN ('anon', 'authenticated')
+    AND table_schema = 'public'
+    AND table_name = ANY (ARRAY[
+      'users',
+      'profiles',
+      'user_roles',
+      'memberships',
+      'user_settings',
+      'feature_flags',
+      'notifications',
+      'audit_logs',
+      'activity_events'
+    ]);
+  IF actual <> 0 THEN
+    RAISE EXCEPTION 'recovery verification failed: browser roles retained % grants on sensitive tables', actual;
+  END IF;
+
+  SELECT count(*) INTO actual
+  FROM information_schema.role_table_grants
+  WHERE grantee IN ('anon', 'authenticated')
+    AND table_schema = 'public'
+    AND table_name = ANY (ARRAY['roles', 'permissions', 'role_permissions'])
+    AND privilege_type <> 'SELECT';
+  IF actual <> 0 THEN
+    RAISE EXCEPTION 'recovery verification failed: browser roles retained % non-SELECT catalog grants', actual;
+  END IF;
+
+  SELECT count(*) INTO actual FROM storage.buckets;
+  IF actual <> 0 THEN
+    RAISE EXCEPTION 'recovery verification failed: expected zero R0 storage buckets, got %', actual;
+  END IF;
+END
+$$;
+
+SELECT 'R0.13 recovery database verification: PASS' AS result;

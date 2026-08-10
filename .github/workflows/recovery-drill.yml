@@ -1,0 +1,74 @@
+name: R0.13 Recovery Drill
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recreate-from-empty:
+    name: Recreate From Empty
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - uses: supabase/setup-cli@v2
+        with:
+          version: latest
+          github-token: ${{ github.token }}
+
+      - name: Start isolated local Supabase
+        run: supabase db start
+
+      - name: Recreate database from versioned migrations
+        run: supabase db reset --local --no-seed
+
+      - name: Verify recovered schema data and access boundaries
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/recovery-verify.sql
+
+      - name: Run unit integration and security contracts
+        run: npm test
+
+      - name: Build recovered application
+        run: npm run build
+
+      - name: Smoke recovered health surface
+        shell: bash
+        env:
+          NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+        run: |
+          set -euo pipefail
+          npm start -- --hostname 127.0.0.1 --port 3000 > /tmp/nexgen-recovery-app.log 2>&1 &
+          APP_PID=$!
+          trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error http://127.0.0.1:3000/api/health > /tmp/recovery-health.json; then
+              break
+            fi
+            if ! kill -0 "$APP_PID" 2>/dev/null; then
+              cat /tmp/nexgen-recovery-app.log >&2
+              exit 1
+            fi
+            sleep 1
+          done
+
+          grep -q '"status":"ok"' /tmp/recovery-health.json
+          echo 'Recovered application health smoke: PASS'
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup || true
