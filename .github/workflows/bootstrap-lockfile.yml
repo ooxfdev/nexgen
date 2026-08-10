@@ -35,3 +35,5 @@ jobs:
           git commit -m 'chore: bootstrap package lock'
           git pull --rebase origin main
           git push origin main
+
+# bootstrap retry 2026-08-10
