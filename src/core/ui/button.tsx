@@ -1,5 +1,5 @@
-import Link, { type LinkProps } from "next/link";
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
+import Link from "next/link";
+import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
 import { cx } from "./styles";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -45,21 +45,22 @@ export function Button({
   return <button className={buttonClassName({ variant, size, className })} {...props}>{children}</button>;
 }
 
+type ButtonLinkProps = Omit<ComponentProps<typeof Link>, "className" | "children"> & {
+  children: ReactNode;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+};
+
 export function ButtonLink({
   children,
-  href,
   variant = "primary",
   size = "md",
   className,
   ...props
-}: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
-  href: LinkProps["href"];
-  children: ReactNode;
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-}) {
+}: ButtonLinkProps) {
   return (
-    <Link href={href} className={buttonClassName({ variant, size, className })} {...props}>
+    <Link className={buttonClassName({ variant, size, className })} {...props}>
       {children}
     </Link>
   );
