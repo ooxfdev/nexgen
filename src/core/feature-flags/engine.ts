@@ -1,5 +1,6 @@
 import { hasPermission } from "@/core/permissions/engine";
 import type { Permission } from "@/core/permissions/types";
+import type { FeatureFlagKey } from "@/core/feature-flags/definitions";
 
 export type FeatureFlagContext = {
   userId?: string;
@@ -7,11 +8,11 @@ export type FeatureFlagContext = {
 };
 
 export type FeatureFlag = {
-  key: string;
+  key: FeatureFlagKey;
   enabled: boolean;
   rolloutPercent: number;
   adminOnly: boolean;
-  allowUserIds: string[];
+  allowUserIds: readonly string[];
 };
 
 function stableBucket(input: string): number {
@@ -28,11 +29,13 @@ export function evaluateFeatureFlag(
   context: FeatureFlagContext
 ): boolean {
   if (!flag.enabled) return false;
-  if (flag.adminOnly && !hasPermission(context.permissions, "admin.system")) {
-    return false;
-  }
+
+  const isAdmin = hasPermission(context.permissions, "admin.system");
+  if (flag.adminOnly && !isAdmin) return false;
+
   if (context.userId && flag.allowUserIds.includes(context.userId)) return true;
   if (flag.rolloutPercent >= 100) return true;
   if (!context.userId || flag.rolloutPercent <= 0) return false;
+
   return stableBucket(`${flag.key}:${context.userId}`) < flag.rolloutPercent;
 }
