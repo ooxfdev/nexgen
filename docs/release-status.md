@@ -11,7 +11,7 @@ State: **IN_PROGRESS**
 |---|---|---|
 | R0.1 Repository Audit | COMPLETE | New-repo assessment documented |
 | R0.2 Architecture Foundation | IMPLEMENTED / verification pending | Boundaries, ADRs, dependency rules added |
-| R0.3 Environment Isolation | DEVELOPMENT CONNECTED / Staging+Production pending | Dedicated Nexgen Development exists; dedicated Staging/Production data isolation still required |
+| R0.3 Environment Isolation | BOOTSTRAP MODE / dedicated Production pending | Local/CI Development + cloud hosted QA; dedicated Staging/Production data isolation remains pending |
 | R0.4 Database Foundation | DEVELOPMENT VERIFIED | Four versioned migrations applied; RLS/security advisors verified in Development |
 | R0.5 Telegram Identity | COMPLETE | Telegram OIDC login + real Member / Non-member / Join / Leave E2E verified against Development |
 | R0.6 Permission Engine | COMPLETE | Central request permission guard + live Member 403 / unauthenticated 401 smoke + Development role/privilege validation |
@@ -20,7 +20,7 @@ State: **IN_PROGRESS**
 | R0.9 CI/CD | COMPLETE | Hosted PR Preview, develop Staging candidate, failed-gate Production block, passing gated Production deploy and health smoke all verified |
 | R0.10 Feature Flags | COMPLETE | Typed definitions, server-only DB adapter, admin/internal beta and deterministic user/percentage rollout verified by hosted CI and Staging |
 | R0.11 Observability | COMPLETE | Correlated structured request telemetry, recursive secret redaction, slow/failure events, health check and protected Production runtime proof verified |
-| R0.12 Security Baseline | DOCUMENTED / external verification pending | RLS/auth/security checklist |
+| R0.12 Security Baseline | IMPLEMENTED / hosted verification pending | Executable crypto/tamper tests, login-CSRF hardening, mutation-origin guards, live RLS/advisor evidence |
 | R0.13 Backup / Recovery | DOCUMENTED / restore drill pending | Recovery runbook |
 
 ## R0 Exit Criteria
@@ -29,10 +29,10 @@ R0 must **not** be marked COMPLETE yet.
 
 Blocked external verification:
 
-- Development Supabase is connected and verified; dedicated Staging and Production data environments are still pending.
+- The zero-cost bootstrap topology uses local/CI Development and the existing Nexgen cloud data project for hosted QA; a separate Production data environment is still pending.
 - Telegram OIDC credentials are configured in Vercel Preview and real member/non-member/join/leave E2E has passed.
-- CI/CD Staging candidate deployment and HTTP health smoke now pass, but R0.3 still requires a dedicated Staging data environment that cannot touch Production.
-- Backup/restore drill still requires a suitable non-production recovery target.
+- CI/CD Staging candidate deployment and health smoke pass, but R0.3 still requires Staging to be testable without touching a separate Production data environment.
+- Backup/restore drill still requires its non-production recreate/restore proof.
 
 ## R0.9 hosted validation — 2026-08-10
 
@@ -68,8 +68,18 @@ R0.10 is **COMPLETE** because the roadmap exit test and the server-side rollout 
 - An authenticated `vercel curl` smoke against the protected deployment returned HTTP 200 from `/api/health` without disabling Deployment Protection.
 - A safe Telegram OIDC callback without credentials returned the existing HTTP 307 failure redirect and echoed `x-nexgen-request-id: r011-proof-84fcddba-20260810`.
 - Vercel Runtime Logs contained `telegram.oidc_callback.started` and `telegram.oidc_callback.failed` with the same request ID, route, status and duration. The failure identified the missing runtime configuration by variable name only; no secret value, token, cookie, OAuth code or PKCE material was emitted.
-- The proof exposed a separate Production configuration gap: `NEXGEN_SESSION_SECRET` is not currently present in the Production runtime environment. That is an environment-readiness issue under R0.3 and does not weaken the R0.11 telemetry proof.
+- The proof exposed a separate Production configuration gap. That is an environment-readiness issue under R0.3 and does not weaken the R0.11 telemetry proof.
 
 R0.11 is **COMPLETE** because a failed important Production request is now directly investigable from hosted runtime telemetry by correlation ID without exposing credential material.
+
+## R0.12 implementation evidence — 2026-08-10
+
+- Source review covered Telegram authentication, signed sessions, membership access, admin authorization, rate limiting, server-side Supabase access, RLS migrations, storage state, observability and user-controlled rendering surfaces.
+- The legacy Telegram Login Widget callback is retired as a session-creation path and now bridges to OIDC so browser login always uses state + PKCE + nonce.
+- Mini App login, membership recheck and logout reject explicit cross-site browser mutation metadata.
+- Executable tests exercise valid and tampered Telegram HMAC payloads, stale/future authorization timestamps, signed-session tampering/expiry and mutation-origin decisions.
+- Live Development database evidence shows RLS on all 12 core tables, browser privileges restricted to the role/permission catalog, no active Storage buckets, and zero Supabase Security Advisor findings.
+
+R0.12 remains **IMPLEMENTED / hosted verification pending** until the hardened branch passes PR Preview and `develop` Staging proof, followed by protected runtime security smoke and a final advisor check.
 
 R0 Foundation overall remains **IN_PROGRESS** until all Foundation exit criteria pass.
