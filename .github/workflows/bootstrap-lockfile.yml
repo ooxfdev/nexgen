@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [.lockfile-trigger]
+    paths: [.github/workflows/bootstrap-lockfile.yml]
 
 permissions:
   contents: write
