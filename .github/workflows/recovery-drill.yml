@@ -1,9 +1,6 @@
 name: R0.13 Recovery Drill
 
 on:
-  push:
-    branches:
-      - r0.13-recovery-drill
   workflow_dispatch:
 
 permissions:
