@@ -27,9 +27,6 @@ function clearOidcCookies(response: NextResponse) {
 }
 
 export async function GET(request: NextRequest) {
-  const env = getServerEnv();
-  const oidc = getTelegramOidcEnv();
-  const failureUrl = new URL("/auth/telegram", env.appUrl);
   const observation = observeRequest({
     event: "telegram.oidc_callback",
     method: request.method,
@@ -37,8 +34,12 @@ export async function GET(request: NextRequest) {
     headers: request.headers,
     slowThresholdMs: 2_000
   });
+  let failureBaseUrl = request.nextUrl.origin;
 
   try {
+    const env = getServerEnv();
+    failureBaseUrl = env.appUrl;
+    const oidc = getTelegramOidcEnv();
     const code = request.nextUrl.searchParams.get("code") ?? "";
     const state = request.nextUrl.searchParams.get("state") ?? "";
     const expectedState = request.cookies.get(TELEGRAM_OIDC_STATE_COOKIE)?.value ?? "";
@@ -109,6 +110,7 @@ export async function GET(request: NextRequest) {
     return response;
   } catch (error) {
     observation.fail(error, 307, { outcome: "rejected" });
+    const failureUrl = new URL("/auth/telegram", failureBaseUrl);
     failureUrl.searchParams.set("error", "telegram_oidc_failed");
     const response = NextResponse.redirect(failureUrl);
     clearOidcCookies(response);
