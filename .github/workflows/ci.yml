@@ -75,6 +75,9 @@ jobs:
       - name: Replay migrations from empty state
         run: supabase db reset --local --no-seed
 
+      - name: Verify recreated migration history
+        run: supabase migration list --local
+
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup || true
