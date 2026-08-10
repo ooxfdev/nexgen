@@ -108,6 +108,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Link Vercel project
+        run: npx vercel@58.1.0 link --yes --project nexgen-r0-preview --scope oxfdev --token="$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       - name: Pull Vercel Preview configuration
         run: npx vercel@58.1.0 pull --yes --environment=preview --token="$VERCEL_TOKEN"
         env:
@@ -142,6 +146,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Link Vercel project
+        run: npx vercel@58.1.0 link --yes --project nexgen-r0-preview --scope oxfdev --token="$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       - name: Pull Vercel Preview configuration
         run: npx vercel@58.1.0 pull --yes --environment=preview --token="$VERCEL_TOKEN"
         env:
@@ -182,6 +190,11 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: package-lock.json
+
+      - name: Link Vercel project
+        run: npx vercel@58.1.0 link --yes --project nexgen-r0-preview --scope oxfdev --token="$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
 
       - name: Pull Vercel Production configuration
         run: npx vercel@58.1.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
