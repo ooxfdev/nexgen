@@ -67,19 +67,33 @@ test("admin API enforces centralized permission", () => {
   assert.match(authorization, /"forbidden", 403/);
 });
 
-test("sensitive routes have baseline rate limiting", () => {
-  const login = fs.readFileSync(
-    new URL("../src/app/api/auth/telegram/route.ts", import.meta.url),
+test("active sensitive routes have baseline rate limiting", () => {
+  const oidcStart = fs.readFileSync(
+    new URL("../src/app/api/auth/telegram/oidc/start/route.ts", import.meta.url),
+    "utf8"
+  );
+  const miniApp = fs.readFileSync(
+    new URL("../src/app/api/auth/telegram/mini-app/route.ts", import.meta.url),
     "utf8"
   );
   const recheck = fs.readFileSync(
     new URL("../src/app/api/membership/recheck/route.ts", import.meta.url),
     "utf8"
   );
-  assert.match(login, /rateLimit/);
+  assert.match(oidcStart, /rateLimit/);
+  assert.match(miniApp, /rateLimit/);
   assert.match(recheck, /rateLimit/);
 });
 
+test("legacy Telegram browser callback is a non-authenticating OIDC bridge", () => {
+  const legacy = fs.readFileSync(
+    new URL("../src/app/api/auth/telegram/route.ts", import.meta.url),
+    "utf8"
+  );
+  assert.match(legacy, /\/api\/auth\/telegram\/oidc\/start/);
+  assert.doesNotMatch(legacy, /authenticateTelegramIdentity/);
+  assert.doesNotMatch(legacy, /SESSION_COOKIE/);
+});
 
 test("feature flags are server-only after hardening", () => {
   assert.match(hardeningMigration, /drop policy if exists "feature_flags_read"/);
@@ -99,7 +113,6 @@ test("R0 does not introduce a second Supabase auth/session path", () => {
   assert.equal(fs.existsSync(new URL("../src/infrastructure/supabase/client.ts", import.meta.url)), false);
   assert.equal(fs.existsSync(new URL("../src/infrastructure/supabase/server.ts", import.meta.url)), false);
 });
-
 
 test("advisor hardening uses explicit deny policies and FK indexes", () => {
   for (const table of [
