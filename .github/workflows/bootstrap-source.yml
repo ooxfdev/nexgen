@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - '.bootstrap/r09-source.tar.gz.b64'
+      - '.bootstrap/r09.ready'
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
         id: payload
         shell: bash
         run: |
-          if [ -f .bootstrap/r09-source.tar.gz.b64 ]; then
+          if [ -f .bootstrap/r09.ready ]; then
             echo 'present=true' >> "$GITHUB_OUTPUT"
           else
             echo 'present=false' >> "$GITHUB_OUTPUT"
@@ -36,10 +36,12 @@ jobs:
         if: steps.payload.outputs.present == 'true'
         shell: bash
         run: |
-          base64 --decode .bootstrap/r09-source.tar.gz.b64 > /tmp/nexgen-r09-source.tar.gz
+          test "$(find .bootstrap/r09 -maxdepth 1 -type f -name 'chunk*' | wc -l)" -eq 9
+          cat .bootstrap/r09/chunk* > /tmp/nexgen-r09-source.tar.gz.b64
+          base64 --decode /tmp/nexgen-r09-source.tar.gz.b64 > /tmp/nexgen-r09-source.tar.gz
           echo '2ff8963e9220bda4a62bf50485b049aeac16457594f37752f7064f298c03594c  /tmp/nexgen-r09-source.tar.gz' | sha256sum --check --strict
           tar -xzf /tmp/nexgen-r09-source.tar.gz -C .
-          rm -f .bootstrap/r09-source.tar.gz.b64 .bootstrap/source.part00
+          rm -rf .bootstrap/r09 .bootstrap/r09.ready .bootstrap/r09-source.tar.gz.b64 .bootstrap/source.part00
 
       - name: Commit reconstructed source
         if: steps.payload.outputs.present == 'true'
