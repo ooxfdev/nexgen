@@ -27,17 +27,17 @@ Feature branch
 → Production deployment
 ```
 
-The roadmap names the intended promotion model as Feature Branch → Pull Request → Preview → Checks → Merge → Staging → QA → Production. In implementation, deployment jobs are deliberately downstream of critical checks so a broken commit cannot consume protected deployment credentials.
+The roadmap names the intended promotion model as Feature Branch → Pull Request → Preview → Checks → Merge → Staging → QA → Production. Deployment jobs are deliberately downstream of critical checks so a broken commit cannot consume protected deployment credentials.
 
-## Required GitHub repository secrets
+## Required GitHub repository secret
 
-Configure these after the repository is created/connected:
+Configure:
 
 - `VERCEL_TOKEN`
-- `VERCEL_ORG_ID`
-- `VERCEL_PROJECT_ID`
 
-The existing Vercel project is `nexgen-r0-preview`; its Project ID is already documented in the release records. Do not store Telegram, Supabase service-role, or session secrets in Git. Application runtime secrets remain in Vercel Environment Variables.
+The Vercel team ID and project ID are non-secret identifiers and are bound explicitly in `.github/workflows/ci.yml`. Runtime credentials such as Telegram, Supabase service-role and session secrets must not be stored in GitHub source. Application runtime secrets remain in Vercel Environment Variables.
+
+The Vercel project used by the pipeline is `nexgen-r0-preview`. The workflow links that project before `vercel pull`, build and deploy so a fresh GitHub runner has deterministic project context.
 
 ## Environments
 
@@ -47,44 +47,47 @@ GitHub workflow environments:
 - `staging`
 - `production`
 
-On the current Vercel Hobby setup, Staging is implemented as the `develop` branch deployed to the Vercel Preview environment. Before R0 can exit, it must be connected to a dedicated Supabase Staging project and branch-scoped Preview variables so QA does not touch Development or Production data.
+On the current Vercel Hobby setup, Staging is implemented as the `develop` branch deployed to the Vercel Preview environment. R0.9 verifies this promotion mechanism. R0.3 still requires a dedicated Staging data environment and branch-scoped variables so QA cannot touch Production data.
 
-If the GitHub plan supports deployment protection rules for the repository visibility, add required approval to the `production` environment. This is defense in depth; the workflow already requires the `Critical Gate` before Production.
+If the GitHub plan supports deployment protection rules for the repository visibility, add required approval to the `production` environment as defense in depth.
 
 ## Branch protection / ruleset
 
-Once the GitHub repository exists, protect `main` and `develop` and require the status check named:
-
-`Critical Gate`
-
-Recommended repository rules:
+Recommended repository rules for `main` and `develop`:
 
 - require pull request before merge
-- require `Critical Gate`
+- require the status check named `Critical Gate`
 - require branch to be up to date before merge
 - block force-push and branch deletion on `main`
 - restrict direct pushes to `main`
 
+These rules strengthen governance but are not the R0.9 roadmap exit condition. The deployment workflow itself has already proven that failed critical checks prevent Production deployment.
+
 ## Dependency lock bootstrap
 
-The packaging runtime cannot reach the public npm registry, so it cannot truthfully generate `package-lock.json` here. The repository includes a manually triggered workflow:
+The packaging runtime could not reach the public npm registry, so `package-lock.json` was generated once on a GitHub-hosted runner using `.github/workflows/bootstrap-lockfile.yml` and committed to the repository.
 
-`.github/workflows/bootstrap-lockfile.yml`
-
-Run it once on `main` after the GitHub repository is connected. It generates and commits the lockfile using GitHub's network-enabled runner. Production deliberately fails if `package-lock.json` is missing.
-
-After the lockfile exists, normal CI uses `npm ci` rather than `npm install`.
+Normal CI now uses `npm ci`, and Production deliberately fails if `package-lock.json` is missing.
 
 ## Migration gate
 
 The CI migration job uses the official Supabase CLI GitHub Action and Docker-backed local Supabase. It starts a fresh database, applies the repository migrations, then runs a local reset to prove the migration history can replay from an empty environment.
 
-This is separate from the eventual non-production restore drill in R0.13.
+This is separate from the non-production restore drill tracked under R0.13.
+
+## Hosted proof
+
+R0.9 hosted validation exercised both failure and success paths:
+
+- failed critical application check → `Critical Gate` failed → Production skipped
+- passing `main` checks → gated Production deployment → Vercel Production READY → `/api/health` HTTP 200
+- real feature-branch PR → `Critical Gate` passed → Pull Request Preview deployed successfully
+- PR merge to `develop` → checks passed → Staging candidate deployed successfully → `/api/health` HTTP 200
 
 ## Failure behavior
 
 - Any application quality failure → `Critical Gate` fails → no Preview/Staging/Production job.
 - Any migration replay failure → `Critical Gate` fails → no Preview/Staging/Production job.
 - Missing dependency lock → Production is blocked.
-- Missing Vercel deployment credentials → deployment fails without exposing application secrets.
+- Missing/invalid Vercel deployment credential → deployment fails without exposing application runtime secrets.
 - Automatic Vercel Git deployment is disabled, preventing Git pushes from bypassing the pipeline.
