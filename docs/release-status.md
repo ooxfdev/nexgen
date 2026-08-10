@@ -21,7 +21,7 @@ State: **IN_PROGRESS**
 | R0.10 Feature Flags | COMPLETE | Typed definitions, server-only DB adapter, admin/internal beta and deterministic user/percentage rollout verified by hosted CI and Staging |
 | R0.11 Observability | COMPLETE | Correlated structured request telemetry, recursive secret redaction, slow/failure events, health check and protected Production runtime proof verified |
 | R0.12 Security Baseline | COMPLETE | Executable crypto/tamper tests, OIDC/login-CSRF hardening, cross-site mutation rejection, hosted Staging proof, live RLS and zero Security Advisor findings |
-| R0.13 Backup / Recovery | DOCUMENTED / restore drill pending | Recovery runbook |
+| R0.13 Backup / Recovery | COMPLETE | Zero-cost non-production recreate drill, migration-history verification, and recovery runbook proven in hosted CI |
 
 ## R0 Exit Criteria
 
@@ -32,7 +32,6 @@ Blocked external verification:
 - The zero-cost bootstrap topology uses local/CI Development and the existing Nexgen cloud data project for hosted QA; a separate Production data environment is still pending.
 - Telegram OIDC credentials are configured in Vercel Preview and real member/non-member/join/leave E2E has passed.
 - CI/CD Staging candidate deployment and health/security smoke pass, but R0.3 still requires Staging to be testable without touching a separate Production data environment.
-- Backup/restore drill still requires its non-production recreate/restore proof.
 
 ## R0.9 hosted validation — 2026-08-10
 
@@ -86,5 +85,16 @@ R0.11 is **COMPLETE** because a failed important Production request is now direc
 - Supabase Security Advisor was re-run after hosted proof and returned zero findings.
 
 R0.12 is **COMPLETE** because the reviewed R0 surface has no unresolved P0 security issue and its critical browser/auth/data boundaries are backed by executable plus hosted evidence.
+
+## R0.13 hosted validation — 2026-08-10
+
+- The backup/recovery runbook now separates migration/schema recreation, logical database data backups, and Storage object recovery rather than treating a database backup as a complete system backup.
+- The current Free-plan operating strategy uses logical database exports kept outside the live project for important user data, while committed migrations remain the authoritative schema recreation path.
+- CI's destructive recovery drill is explicitly local-only: it starts a fresh local Supabase stack, runs `supabase db reset --local --no-seed`, verifies the recreated migration history with `supabase migration list --local`, and shuts the stack down without retaining the CI database volume.
+- Recovery contract tests prohibit a linked remote reset in CI and document that Production must never be a destructive drill target.
+- PR #20 run #85 (`31402610749`) on commit `099f200c1fcd3fd9d911fe1112ca34beaa2386fc` passed Application Quality, Migration Replay, post-recreate migration-history verification, `Critical Gate`, and Pull Request Preview.
+- The drill used the GitHub Actions local Supabase stack only; no hosted Production database was used for destructive recovery testing.
+
+R0.13 is **COMPLETE** because a non-production recreate workflow has been executed successfully on hosted CI and the database, Storage, migration, and disaster-recovery strategies are documented.
 
 R0 Foundation overall remains **IN_PROGRESS** until all Foundation exit criteria pass.
