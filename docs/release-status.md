@@ -18,7 +18,7 @@ State: **IN_PROGRESS**
 | R0.7 Internationalization Foundation | COMPLETE | English-first locale architecture, normalized international preferences, Intl formatting, public-string guard, hosted TypeScript/build + Preview runtime smoke verified |
 | R0.8 Design System | COMPLETE | Shared primitives, tokens, responsive shell, accessibility/state foundations, enforcement tests |
 | R0.9 CI/CD | COMPLETE | Hosted PR Preview, develop Staging candidate, failed-gate Production block, passing gated Production deploy and health smoke all verified |
-| R0.10 Feature Flags | IMPLEMENTED (server evaluator) | DB-backed evaluator contract |
+| R0.10 Feature Flags | COMPLETE | Typed definitions, server-only DB adapter, admin/internal beta and deterministic user/percentage rollout verified by hosted CI and Staging |
 | R0.11 Observability | IMPLEMENTED (baseline) | Structured logger + health endpoint |
 | R0.12 Security Baseline | DOCUMENTED / external verification pending | RLS/auth/security checklist |
 | R0.13 Backup / Recovery | DOCUMENTED / restore drill pending | Recovery runbook |
@@ -37,7 +37,7 @@ Blocked external verification:
 ## R0.9 hosted validation — 2026-08-10
 
 - GitHub repository `ooxfdev/nexgen` is active with the full R0 source tree and committed dependency lock.
-- Application Quality passed foundation verification, module boundaries, i18n guard, design-system guard, CI/CD contract guard, migration static guard, 50/50 tests, ESLint, TypeScript and Next.js production build.
+- Application Quality passed foundation verification, module boundaries, i18n guard, design-system guard, CI/CD contract guard, migration static guard, tests, ESLint, TypeScript and Next.js production build.
 - Supabase Migration Replay passed from an empty local database on GitHub Actions.
 - A failing production-build run proved the negative path: `Critical Gate` failed and Production Deployment was skipped.
 - A passing `main` run proved the positive path: `Critical Gate` passed, Vercel linked/pulled configuration, built the exact Production artifact and deployed it successfully; Vercel reported Production `READY` and `/api/health` returned HTTP 200.
@@ -46,5 +46,18 @@ Blocked external verification:
 - Vercel automatic Git deployments remain disabled, so the workflow gate remains the deployment authority.
 
 R0.9 is **COMPLETE** because the roadmap exit condition is proven: failed critical checks block Production. Repository branch rules requiring `Critical Gate` remain recommended defense-in-depth hardening, not an R0.9 exit blocker.
+
+## R0.10 hosted validation — 2026-08-10
+
+- Feature-flag keys are typed centrally and aligned with the six rows seeded by the R0 foundation migration.
+- `public.feature_flags` remains server-only; the Supabase adapter reads it with the server service-role client and delegates decisions to the shared evaluator.
+- Evaluation supports the global kill switch, `admin_only`, explicit user allow-list beta and deterministic percentage rollout without replacing permissions, membership checks or RLS.
+- The roadmap exit test executes the actual TypeScript evaluator: an enabled admin-only flag returns `true` for a context with `admin.system` and `false` for a normal member context.
+- Additional tests cover allow-list beta, 0%/100% rollout boundaries, disabled override, DB-adapter wiring and seeded-definition alignment.
+- Hosted PR validation passed 56/56 tests, ESLint, TypeScript, Next.js production build, Supabase migration replay, `Critical Gate` and Pull Request Preview.
+- The R0.10 PR was merged to `develop`; the resulting Staging pipeline passed Application Quality, Migration Replay, `Critical Gate` and Staging Deployment.
+- Vercel reported the R0.10 `develop` deployment `READY`, and its `/api/health` endpoint returned HTTP 200.
+
+R0.10 is **COMPLETE** because the roadmap exit test and the server-side rollout architecture are both proven in hosted CI/Staging.
 
 R0 Foundation overall remains **IN_PROGRESS** until all Foundation exit criteria pass.
