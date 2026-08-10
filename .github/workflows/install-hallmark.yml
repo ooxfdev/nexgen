@@ -1,0 +1,37 @@
+name: Install Hallmark Skill
+
+on:
+  push:
+    branches: [chore/install-hallmark]
+
+permissions:
+  contents: write
+
+jobs:
+  install:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Hallmark for Codex
+        run: |
+          npx -y skills add nutlope/hallmark --skill hallmark --agent codex --copy -y
+          test -f .codex/skills/hallmark/SKILL.md
+          grep -q '^name: hallmark$' .codex/skills/hallmark/SKILL.md
+          echo 'Hallmark files:'
+          find .codex/skills/hallmark -type f | sort
+      - name: Commit installed skill
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f .codex/skills/hallmark
+          if git diff --cached --quiet; then
+            echo 'Hallmark already installed at requested version.'
+            exit 0
+          fi
+          git commit -m 'chore: install Hallmark skill'
+          git push
