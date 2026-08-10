@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getServerEnv, getTelegramOidcEnv } from "@/core/config/env";
+import { rateLimit, requestFingerprint } from "@/core/security/rate-limit";
 import {
   createTelegramOidcAttempt,
   TELEGRAM_OIDC_NONCE_COOKIE,
@@ -9,7 +10,20 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const limit = rateLimit({
+    key: requestFingerprint(request.headers, "telegram-oidc-start"),
+    limit: 20,
+    windowSeconds: 60
+  });
+
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "rate_limited" },
+      { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } }
+    );
+  }
+
   try {
     const env = getServerEnv();
     const oidc = getTelegramOidcEnv();
@@ -40,6 +54,11 @@ export async function GET() {
     response.cookies.set(TELEGRAM_OIDC_NONCE_COOKIE, attempt.nonce, cookieOptions);
     return response;
   } catch {
-    return NextResponse.redirect(new URL("/auth/telegram?error=telegram_oidc_not_configured", process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"));
+    return NextResponse.redirect(
+      new URL(
+        "/auth/telegram?error=telegram_oidc_not_configured",
+        process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
+      )
+    );
   }
 }
