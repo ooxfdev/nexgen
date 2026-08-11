@@ -18,6 +18,17 @@ export const RESOURCE_REVIEW_DECISIONS = [
 
 export type ResourceReviewDecision = (typeof RESOURCE_REVIEW_DECISIONS)[number];
 
+export type ResourceTaxonomyOption = {
+  id: string;
+  slug: string;
+  name: string;
+};
+
+export type ResourceSubmissionTaxonomy = {
+  categories: ResourceTaxonomyOption[];
+  tags: ResourceTaxonomyOption[];
+};
+
 export type ResourceSubmissionInput = {
   type: ResourceType;
   title: string;
