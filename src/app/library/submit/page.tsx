@@ -15,12 +15,14 @@ import {
   type ResourceSubmissionCopy
 } from "@/knowledge/application/resource-submission-copy";
 import { RESOURCE_TYPES, type ResourceStatus, type ResourceType } from "@/knowledge/domain/resource";
+import type {
+  ResourceSubmissionRecord,
+  ResourceSubmissionTaxonomy
+} from "@/knowledge/domain/resource-submission";
 import {
   listOwnedResourceSubmissions,
-  listResourceSubmissionTaxonomy,
-  type ResourceSubmissionTaxonomy
+  listResourceSubmissionTaxonomy
 } from "@/infrastructure/supabase/resource-submissions";
-import type { ResourceSubmissionRecord } from "@/knowledge/domain/resource-submission";
 import { loadSubmissionPageContext } from "../_submission-context";
 
 export const dynamic = "force-dynamic";
