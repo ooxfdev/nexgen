@@ -17,6 +17,7 @@ export async function loadLibraryPageContext() {
   requirePermission(permissions, "knowledge.read");
 
   return {
+    userId: session.userId,
     viewer: {
       telegramUsername: identity.telegramUsername,
       firstName: identity.firstName
