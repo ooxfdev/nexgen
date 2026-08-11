@@ -96,7 +96,7 @@ test("migration replay executes the private storage access-boundary proof", () =
   assert.match(verification, /'authenticated'::name = ANY\(roles\)/);
 });
 
-test("signed PDF access route reuses auth membership permission rate-limit and observability boundaries", () => {
+test("signed PDF access route reuses auth fresh-membership permission rate-limit and observability boundaries", () => {
   const route = fs.readFileSync(
     new URL(
       "../src/app/api/knowledge/resources/[resourceId]/pdf-access/route.ts",
@@ -105,8 +105,9 @@ test("signed PDF access route reuses auth membership permission rate-limit and o
     "utf8"
   );
   assert.match(route, /requireRequestPermission\(request, "knowledge\.read"\)/);
-  assert.match(route, /resolveMembershipAccess\(authorized\.session\)/);
+  assert.match(route, /resolveMembershipAccess\(authorized\.session, \{\s*force: true\s*\}\)/s);
   assert.match(route, /requestFingerprint\(request\.headers, "private-pdf-access"\)/);
+  assert.match(route, /limit: 8/);
   assert.match(route, /rateLimit\(/);
   assert.match(route, /createSignedStorageUrl\(/);
   assert.match(route, /PRIVATE_PDF_ACCESS_TTL_SECONDS/);
@@ -156,6 +157,7 @@ test("reader exposes roadmap page and zoom controls with guarded retry states", 
   ]) {
     assert.match(reader, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
+  assert.match(reader, /isUsableSignedUrl/);
   assert.match(reader, /#page=\$\{page\}&zoom=\$\{zoomValue\}/);
   assert.match(page, /loadLibraryPageContext\(\)/);
   assert.match(page, /getReadablePrivatePdf/);
