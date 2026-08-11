@@ -7,15 +7,19 @@ DECLARE
   max_bytes bigint;
   mime_types text[];
 BEGIN
-  SELECT count(*), bool_or(public), max(file_size_limit),
-         (array_agg(allowed_mime_types))[1]
-    INTO actual, is_public, max_bytes, mime_types
+  SELECT count(*) INTO actual
   FROM storage.buckets
   WHERE id = 'knowledge-private';
 
   IF actual <> 1 THEN
     RAISE EXCEPTION 'private PDF verification failed: expected knowledge-private bucket';
   END IF;
+
+  SELECT public, file_size_limit, allowed_mime_types
+    INTO is_public, max_bytes, mime_types
+  FROM storage.buckets
+  WHERE id = 'knowledge-private';
+
   IF is_public IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'private PDF verification failed: bucket must not be public';
   END IF;
