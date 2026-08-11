@@ -33,6 +33,19 @@ const ZOOM_STEP = 25;
 
 type ZoomMode = number | "page-width";
 
+function isUsableSignedUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:") return true;
+    return (
+      url.protocol === "http:" &&
+      (url.hostname === "127.0.0.1" || url.hostname === "localhost")
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function PrivatePdfReader({
   resourceId,
   totalPages,
@@ -68,7 +81,7 @@ export function PrivatePdfReader({
         const payload = (await response.json()) as Partial<PdfAccessResponse>;
         if (
           typeof payload.signedUrl !== "string" ||
-          !payload.signedUrl.startsWith("https://") ||
+          !isUsableSignedUrl(payload.signedUrl) ||
           !Number.isInteger(payload.expiresInSeconds) ||
           (payload.expiresInSeconds ?? 0) <= 0 ||
           !Number.isInteger(payload.pageCount) ||
