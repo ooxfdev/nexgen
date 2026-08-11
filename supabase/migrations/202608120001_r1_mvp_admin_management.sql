@@ -9,6 +9,9 @@ language plpgsql
 set search_path = public
 as $$
 begin
+  if tg_op = 'UPDATE' and new.category_id is not distinct from old.category_id then
+    return new;
+  end if;
   if new.category_id is not null and not exists (
     select 1
     from public.resource_categories c
@@ -53,6 +56,8 @@ declare
   v_cover_url text := nullif(trim(coalesce(p_cover_url, '')), '');
   v_before jsonb;
   v_verified_at timestamptz := now();
+  v_current_category_id uuid;
+  v_private_pdf_available boolean;
 begin
   if p_actor_user_id is null or not exists (
     select 1 from public.users where id = p_actor_user_id and deleted_at is null
@@ -88,12 +93,6 @@ begin
   if v_original_creator is not null and length(v_original_creator) > 240 then
     raise exception 'resource_management_creator_invalid';
   end if;
-  if p_category_id is not null and not exists (
-    select 1 from public.resource_categories
-    where id = p_category_id and archived_at is null
-  ) then
-    raise exception 'resource_management_category_invalid';
-  end if;
   if exists (
     select 1
     from unnest(coalesce(p_tag_ids, '{}'::uuid[])) as supplied(tag_id)
@@ -103,19 +102,24 @@ begin
     raise exception 'resource_management_tag_invalid';
   end if;
 
-  select jsonb_build_object(
-    'type', r.type,
-    'title', r.title,
-    'description', r.description,
-    'sourceUrl', r.source_url,
-    'originalCreator', r.original_creator,
-    'coverUrl', r.cover_url,
-    'categoryId', r.category_id,
-    'language', r.language,
-    'rightsStatus', r.rights_status,
-    'visibility', r.visibility,
-    'lastVerifiedAt', r.last_verified_at
-  ) into v_before
+  select
+    jsonb_build_object(
+      'type', r.type,
+      'title', r.title,
+      'description', r.description,
+      'sourceUrl', r.source_url,
+      'originalCreator', r.original_creator,
+      'coverUrl', r.cover_url,
+      'categoryId', r.category_id,
+      'language', r.language,
+      'rightsStatus', r.rights_status,
+      'visibility', r.visibility,
+      'lastVerifiedAt', r.last_verified_at,
+      'privatePdfAvailable', r.private_pdf_available
+    ),
+    r.category_id,
+    r.private_pdf_available
+  into v_before, v_current_category_id, v_private_pdf_available
   from public.resources r
   where r.id = p_resource_id
     and r.status = 'published'
@@ -124,6 +128,20 @@ begin
 
   if v_before is null then
     raise exception 'resource_management_not_published';
+  end if;
+  if p_category_id is distinct from v_current_category_id
+     and p_category_id is not null
+     and not exists (
+       select 1 from public.resource_categories
+       where id = p_category_id and archived_at is null
+     ) then
+    raise exception 'resource_management_category_invalid';
+  end if;
+  if v_private_pdf_available and (
+    p_type <> 'pdf'::public.resource_type
+    or p_rights_status = 'external'::public.resource_rights_status
+  ) then
+    raise exception 'resource_management_private_pdf_conflict';
   end if;
 
   update public.resources
@@ -204,7 +222,7 @@ begin
   ) then
     raise exception 'resource_category_invalid_actor';
   end if;
-  if v_slug = '' or v_slug !~ '^[a-z0-9]+(?:-[a-z0-9]+)*$' or length(v_slug) > 80 then
+  if v_slug = '' or v_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' or length(v_slug) > 80 then
     raise exception 'resource_category_slug_invalid';
   end if;
   if v_name = '' or length(v_name) > 120 then
