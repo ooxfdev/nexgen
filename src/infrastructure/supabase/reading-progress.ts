@@ -40,7 +40,7 @@ export async function readReadingProgress(
     throw new Error(`READING_PROGRESS_READ_FAILED:${error.message}`);
   }
 
-  return data ? mapRow(data as DbReadingProgressRow) : null;
+  return data ? mapRow(data as unknown as DbReadingProgressRow) : null;
 }
 
 export async function upsertReadingProgress(input: {
@@ -69,7 +69,7 @@ export async function upsertReadingProgress(input: {
     throw new Error(`READING_PROGRESS_WRITE_FAILED:${error.message}`);
   }
 
-  return mapRow(data as DbReadingProgressRow);
+  return mapRow(data as unknown as DbReadingProgressRow);
 }
 
 function mapRow(row: DbReadingProgressRow): ReadingProgressRow {
