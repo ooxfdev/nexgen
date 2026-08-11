@@ -21,7 +21,7 @@ import {
   recordCollectionActivity,
   type CollectionActivityType
 } from "@/infrastructure/supabase/collection-activity";
-import { listPublishedLibraryResources } from "./_data";
+import { listPublishedLibraryResourcesByIds } from "./_data";
 import type { LibraryResource } from "@/knowledge/application/library-query";
 
 export type CollectionOption = {
@@ -84,11 +84,11 @@ export async function loadCollectionForViewer(
       return { data: null, available: true };
     }
 
-    const [items, libraryResources] = await Promise.all([
-      listCollectionItems(collection.id),
-      listPublishedLibraryResources()
-    ]);
-    const byResource = new Map(libraryResources.map((resource) => [resource.id, resource]));
+    const items = await listCollectionItems(collection.id);
+    const visibleResources = await listPublishedLibraryResourcesByIds(
+      items.map((item) => item.resourceId)
+    );
+    const byResource = new Map(visibleResources.map((resource) => [resource.id, resource]));
     const resources = items
       .map((item) => byResource.get(item.resourceId))
       .filter((resource): resource is LibraryResource => resource !== undefined);
