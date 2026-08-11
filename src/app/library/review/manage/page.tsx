@@ -93,7 +93,7 @@ export default async function KnowledgeManagementPage() {
               <p className="mt-1 text-sm text-[var(--text-muted)]">{copy.categoriesDescription}</p>
               <Card className="mt-4 p-5"><CategoryCreateControl copy={copy} /></Card>
               {result.categories.length === 0 ? (
-                <div className="mt-4"><EmptyState icon={<Icon name="book" />} title={copy.noCategories} /></div>
+                <div className="mt-4"><EmptyState icon={<Icon name="book" />} title={copy.noCategories} description={copy.categoriesDescription} /></div>
               ) : (
                 <div className="mt-4 space-y-3">{result.categories.map((category) => <Card key={category.id} className="p-5"><CategoryEditControl category={category} copy={copy} /></Card>)}</div>
               )}
@@ -103,14 +103,14 @@ export default async function KnowledgeManagementPage() {
               <h2 className="text-xl font-semibold">{copy.resourcesTitle}</h2>
               <p className="mt-1 text-sm text-[var(--text-muted)]">{copy.resourcesDescription}</p>
               {result.resources.length === 0 ? (
-                <div className="mt-4"><EmptyState icon={<Icon name="book" />} title={copy.noResources} /></div>
+                <div className="mt-4"><EmptyState icon={<Icon name="book" />} title={copy.noResources} description={copy.resourcesDescription} /></div>
               ) : (
                 <div className="mt-4 space-y-5">
                   {result.resources.map((resource) => (
                     <Card key={resource.id} className="p-5 md:p-6">
                       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-lg font-semibold">{resource.title}</h3>
-                        <Badge tone={resource.status === "published" ? "success" : "neutral"}>{resource.status === "published" ? copy.statusPublished : copy.statusArchived}</Badge>
+                        <Badge tone={resource.status === "published" ? "positive" : "neutral"}>{resource.status === "published" ? copy.statusPublished : copy.statusArchived}</Badge>
                       </div>
                       <ResourceEditControl
                         resource={resource}
