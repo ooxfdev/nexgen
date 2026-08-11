@@ -9,6 +9,7 @@ const en = {
   resourcesTitle: "Published resources",
   resourcesDescription: "Edit member-facing metadata without changing publication ownership, status, or publication time.",
   resourcesEmpty: "No published resources are available to manage.",
+  resourcesEmptyDescription: "Publish or approve a Resource before managing its member-facing metadata here.",
   categoriesTitle: "Categories",
   categoriesDescription: "Create and edit categories. Archive categories instead of deleting them so existing Resource history stays intact.",
   newCategory: "New category",
