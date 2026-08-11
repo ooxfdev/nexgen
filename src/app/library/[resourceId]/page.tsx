@@ -10,6 +10,7 @@ import type { ResourceType } from "@/knowledge/domain/resource";
 import { RecheckMembershipButton } from "@/app/access/_components/recheck-membership-button";
 import { loadLibraryPageContext } from "../_context";
 import { getPublishedLibraryResource } from "../_data";
+import { getUserReadingProgress } from "../_reading-progress-data";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,14 @@ export default async function ResourceDetailPage({
   const resource = await getPublishedLibraryResource(resourceId);
 
   if (!resource) notFound();
+
+  const progress = resource.privatePdfPageCount
+    ? await getUserReadingProgress(
+        context.userId,
+        resource.id,
+        resource.privatePdfPageCount
+      )
+    : null;
 
   return (
     <AppShell
@@ -122,16 +131,28 @@ export default async function ResourceDetailPage({
             {resource.privatePdfPageCount ? (
               <Card className="border-[color-mix(in_srgb,var(--accent)_22%,transparent)] p-5 md:p-6">
                 <Badge tone="info">{t("reader.privateAccess")}</Badge>
-                <p className="mt-4 text-sm font-semibold">{t("reader.availableTitle")}</p>
+                <p className="mt-4 text-sm font-semibold">
+                  {progress ? t("reader.continueTitle") : t("reader.availableTitle")}
+                </p>
                 <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
-                  {t("reader.availableDescription", { pages: resource.privatePdfPageCount })}
+                  {progress
+                    ? t("reader.continueDescription", {
+                        page: progress.currentPage,
+                        total: progress.totalPages,
+                        percent: progress.progressPercent
+                      })
+                    : t("reader.availableDescription", {
+                        pages: resource.privatePdfPageCount
+                      })}
                 </p>
                 <ButtonLink
                   href={readerHref(resource.id)}
                   variant="primary"
                   className="mt-5 w-full"
                 >
-                  {t("reader.open")}
+                  {progress
+                    ? t("reader.continue", { page: progress.currentPage })
+                    : t("reader.open")}
                   <Icon name="arrow" size={15} />
                 </ButtonLink>
               </Card>
