@@ -35,6 +35,8 @@ type DbResourceRow = {
   created_at: string;
   updated_at: string;
   deleted_at: null;
+  private_pdf_available: boolean;
+  pdf_page_count: number | null;
   resource_categories?: DbFacet | null;
   resource_tag_links?: DbTagLink[] | null;
 };
@@ -58,6 +60,8 @@ const librarySelect = [
   "created_at",
   "updated_at",
   "deleted_at",
+  "private_pdf_available",
+  "pdf_page_count",
   "resource_categories(slug,name)",
   "resource_tag_links(resource_tags(slug,name))"
 ].join(",");
@@ -142,5 +146,14 @@ function mapResource(row: DbResourceRow): LibraryResource {
     deletedAt: null
   };
 
-  return { ...record, category, tags };
+  const privatePdfPageCount =
+    row.type === "pdf" &&
+    row.rights_status !== "external" &&
+    row.private_pdf_available &&
+    Number.isInteger(row.pdf_page_count) &&
+    (row.pdf_page_count ?? 0) > 0
+      ? row.pdf_page_count
+      : null;
+
+  return { ...record, category, tags, privatePdfPageCount };
 }
