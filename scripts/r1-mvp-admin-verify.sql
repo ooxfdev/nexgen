@@ -2,17 +2,17 @@
 
 DO $$
 DECLARE
-  actor_id uuid := gen_random_uuid();
-  original_owner uuid := gen_random_uuid();
-  active_category uuid := gen_random_uuid();
-  archived_category uuid := gen_random_uuid();
-  tag_id uuid := gen_random_uuid();
-  resource_id uuid := gen_random_uuid();
-  pdf_id uuid := gen_random_uuid();
-  created_category uuid;
-  old_published_at timestamptz;
-  old_verified_at timestamptz;
-  actual integer;
+  v_actor_id uuid := gen_random_uuid();
+  v_original_owner uuid := gen_random_uuid();
+  v_active_category uuid := gen_random_uuid();
+  v_archived_category uuid := gen_random_uuid();
+  v_tag_id uuid := gen_random_uuid();
+  v_resource_id uuid := gen_random_uuid();
+  v_pdf_id uuid := gen_random_uuid();
+  v_created_category uuid;
+  v_old_published_at timestamptz;
+  v_old_verified_at timestamptz;
+  v_actual integer;
 BEGIN
   IF NOT EXISTS (
     SELECT 1
@@ -49,81 +49,81 @@ BEGIN
 
   INSERT INTO public.users(id, telegram_user_id, first_name)
   VALUES
-    (actor_id, 'r1_mvp_admin_actor', 'Admin'),
-    (original_owner, 'r1_mvp_owner', 'Owner');
+    (v_actor_id, 'r1_mvp_admin_actor', 'Admin'),
+    (v_original_owner, 'r1_mvp_owner', 'Owner');
 
   INSERT INTO public.resource_categories(id, slug, name)
   VALUES
-    (active_category, 'mvp-active', 'MVP Active'),
-    (archived_category, 'mvp-archived', 'MVP Archived');
+    (v_active_category, 'mvp-active', 'MVP Active'),
+    (v_archived_category, 'mvp-archived', 'MVP Archived');
   INSERT INTO public.resource_tags(id, slug, name)
-  VALUES (tag_id, 'mvp-tag', 'MVP Tag');
+  VALUES (v_tag_id, 'mvp-tag', 'MVP Tag');
 
-  PERFORM public.set_resource_category_archived(actor_id, archived_category, true);
+  PERFORM public.set_resource_category_archived(v_actor_id, v_archived_category, true);
 
   INSERT INTO public.resources(
     id, type, title, description, source_url, original_creator, category_id,
     language, rights_status, status, visibility, last_verified_at,
     created_by_user_id, published_at
   ) VALUES (
-    resource_id, 'article', 'Before metadata update', 'Before',
-    'https://example.com/before', 'Original', active_category,
+    v_resource_id, 'article', 'Before metadata update', 'Before',
+    'https://example.com/before', 'Original', v_active_category,
     'en', 'external', 'published', 'members', now() - interval '1 day',
-    original_owner, now() - interval '2 days'
+    v_original_owner, now() - interval '2 days'
   );
 
   SELECT published_at, last_verified_at
-  INTO old_published_at, old_verified_at
-  FROM public.resources WHERE id = resource_id;
+  INTO v_old_published_at, v_old_verified_at
+  FROM public.resources WHERE id = v_resource_id;
 
   PERFORM public.update_published_resource_metadata(
-    resource_id,
-    actor_id,
+    v_resource_id,
+    v_actor_id,
     'guide',
     'After metadata update',
     'Updated description',
     'https://example.com/after',
     'Updated Creator',
     'https://example.com/cover.png',
-    active_category,
+    v_active_category,
     'en',
     'open_license',
     'public',
-    ARRAY[tag_id],
+    ARRAY[v_tag_id],
     true
   );
 
-  SELECT count(*) INTO actual
-  FROM public.resources
-  WHERE id = resource_id
-    AND type = 'guide'
-    AND title = 'After metadata update'
-    AND description = 'Updated description'
-    AND source_url = 'https://example.com/after'
-    AND original_creator = 'Updated Creator'
-    AND cover_url = 'https://example.com/cover.png'
-    AND category_id = active_category
-    AND rights_status = 'open_license'
-    AND visibility = 'public'
-    AND status = 'published'
-    AND created_by_user_id = original_owner
-    AND published_at = old_published_at
-    AND last_verified_at > old_verified_at;
-  IF actual <> 1 THEN
+  SELECT count(*) INTO v_actual
+  FROM public.resources r
+  WHERE r.id = v_resource_id
+    AND r.type = 'guide'
+    AND r.title = 'After metadata update'
+    AND r.description = 'Updated description'
+    AND r.source_url = 'https://example.com/after'
+    AND r.original_creator = 'Updated Creator'
+    AND r.cover_url = 'https://example.com/cover.png'
+    AND r.category_id = v_active_category
+    AND r.rights_status = 'open_license'
+    AND r.visibility = 'public'
+    AND r.status = 'published'
+    AND r.created_by_user_id = v_original_owner
+    AND r.published_at = v_old_published_at
+    AND r.last_verified_at > v_old_verified_at;
+  IF v_actual <> 1 THEN
     RAISE EXCEPTION 'R1 MVP admin verification failed: published metadata or immutable publication fields mismatch';
   END IF;
 
-  SELECT count(*) INTO actual
-  FROM public.resource_tag_links
-  WHERE resource_id = resource_id AND tag_id = tag_id;
-  IF actual <> 1 THEN
+  SELECT count(*) INTO v_actual
+  FROM public.resource_tag_links rtl
+  WHERE rtl.resource_id = v_resource_id AND rtl.tag_id = v_tag_id;
+  IF v_actual <> 1 THEN
     RAISE EXCEPTION 'R1 MVP admin verification failed: tag replacement mismatch';
   END IF;
 
   BEGIN
     PERFORM public.update_published_resource_metadata(
-      resource_id, actor_id, 'guide', 'No verification', null,
-      'https://example.com/no-verification', null, null, active_category, 'en',
+      v_resource_id, v_actor_id, 'guide', 'No verification', null,
+      'https://example.com/no-verification', null, null, v_active_category, 'en',
       'external', 'members', '{}'::uuid[], false
     );
     RAISE EXCEPTION 'R1 MVP admin verification failed: unverified metadata update unexpectedly succeeded';
@@ -136,8 +136,8 @@ BEGIN
 
   BEGIN
     PERFORM public.update_published_resource_metadata(
-      resource_id, actor_id, 'guide', 'Archived reassignment', null,
-      'https://example.com/archived', null, null, archived_category, 'en',
+      v_resource_id, v_actor_id, 'guide', 'Archived reassignment', null,
+      'https://example.com/archived', null, null, v_archived_category, 'en',
       'external', 'members', '{}'::uuid[], true
     );
     RAISE EXCEPTION 'R1 MVP admin verification failed: archived category reassignment unexpectedly succeeded';
@@ -148,25 +148,23 @@ BEGIN
     END IF;
   END;
 
-  created_category := public.save_resource_category(
-    actor_id, null, 'mvp-created', 'MVP Created', 'Created by proof'
+  v_created_category := public.save_resource_category(
+    v_actor_id, null, 'mvp-created', 'MVP Created', 'Created by proof'
   );
   PERFORM public.save_resource_category(
-    actor_id, created_category, 'mvp-created-updated', 'MVP Created Updated', 'Updated by proof'
+    v_actor_id, v_created_category, 'mvp-created-updated', 'MVP Created Updated', 'Updated by proof'
   );
 
   PERFORM public.update_published_resource_metadata(
-    resource_id, actor_id, 'guide', 'Category retained', null,
-    'https://example.com/retained', null, null, created_category, 'en',
+    v_resource_id, v_actor_id, 'guide', 'Category retained', null,
+    'https://example.com/retained', null, null, v_created_category, 'en',
     'external', 'members', '{}'::uuid[], true
   );
-  PERFORM public.set_resource_category_archived(actor_id, created_category, true);
+  PERFORM public.set_resource_category_archived(v_actor_id, v_created_category, true);
 
-  -- Retaining the already assigned archived category is allowed while assigning
-  -- an archived category to a different Resource remains blocked.
   PERFORM public.update_published_resource_metadata(
-    resource_id, actor_id, 'guide', 'Archived category retained', null,
-    'https://example.com/retained-again', null, null, created_category, 'en',
+    v_resource_id, v_actor_id, 'guide', 'Archived category retained', null,
+    'https://example.com/retained-again', null, null, v_created_category, 'en',
     'external', 'members', '{}'::uuid[], true
   );
 
@@ -176,7 +174,7 @@ BEGIN
       last_verified_at, published_at
     ) VALUES (
       'article', 'Direct archived category', 'https://example.com/direct',
-      archived_category, 'external', 'published', 'members', now(), now()
+      v_archived_category, 'external', 'published', 'members', now(), now()
     );
     RAISE EXCEPTION 'R1 MVP admin verification failed: direct archived category assignment unexpectedly succeeded';
   EXCEPTION WHEN OTHERS THEN
@@ -190,13 +188,13 @@ BEGIN
     id, type, title, rights_status, status, visibility, last_verified_at,
     created_by_user_id, published_at, private_pdf_available, pdf_page_count
   ) VALUES (
-    pdf_id, 'pdf', 'Private PDF invariant', 'owned', 'published', 'members', now(),
-    original_owner, now(), true, 1
+    v_pdf_id, 'pdf', 'Private PDF invariant', 'owned', 'published', 'members', now(),
+    v_original_owner, now(), true, 1
   );
 
   BEGIN
     PERFORM public.update_published_resource_metadata(
-      pdf_id, actor_id, 'article', 'Invalid PDF type change', null,
+      v_pdf_id, v_actor_id, 'article', 'Invalid PDF type change', null,
       null, null, null, null, 'en', 'owned', 'members', '{}'::uuid[], true
     );
     RAISE EXCEPTION 'R1 MVP admin verification failed: private PDF type conflict unexpectedly succeeded';
@@ -209,7 +207,7 @@ BEGIN
 
   BEGIN
     PERFORM public.update_published_resource_metadata(
-      pdf_id, actor_id, 'pdf', 'Invalid PDF rights change', null,
+      v_pdf_id, v_actor_id, 'pdf', 'Invalid PDF rights change', null,
       'https://example.com/external', null, null, null, 'en', 'external', 'members', '{}'::uuid[], true
     );
     RAISE EXCEPTION 'R1 MVP admin verification failed: private PDF external-rights conflict unexpectedly succeeded';
@@ -220,28 +218,28 @@ BEGIN
     END IF;
   END;
 
-  PERFORM public.set_resource_category_archived(actor_id, created_category, false);
+  PERFORM public.set_resource_category_archived(v_actor_id, v_created_category, false);
 
-  SELECT count(*) INTO actual
-  FROM public.audit_logs
-  WHERE actor_user_id = actor_id
-    AND action = 'knowledge.resource.metadata_updated'
-    AND target_id = resource_id::text;
-  IF actual < 3 THEN
+  SELECT count(*) INTO v_actual
+  FROM public.audit_logs al
+  WHERE al.actor_user_id = v_actor_id
+    AND al.action = 'knowledge.resource.metadata_updated'
+    AND al.target_id = v_resource_id::text;
+  IF v_actual < 3 THEN
     RAISE EXCEPTION 'R1 MVP admin verification failed: resource update audit trail missing';
   END IF;
 
-  SELECT count(*) INTO actual
-  FROM public.audit_logs
-  WHERE actor_user_id = actor_id
-    AND target_type = 'resource_category'
-    AND action IN (
+  SELECT count(*) INTO v_actual
+  FROM public.audit_logs al
+  WHERE al.actor_user_id = v_actor_id
+    AND al.target_type = 'resource_category'
+    AND al.action IN (
       'knowledge.category.created',
       'knowledge.category.updated',
       'knowledge.category.archived',
       'knowledge.category.unarchived'
     );
-  IF actual < 4 THEN
+  IF v_actual < 4 THEN
     RAISE EXCEPTION 'R1 MVP admin verification failed: category audit trail missing';
   END IF;
 END
