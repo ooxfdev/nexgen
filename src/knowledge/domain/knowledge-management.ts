@@ -83,6 +83,7 @@ export function normalizeKnowledgeManagementInput(value: unknown): KnowledgeMana
   if (!Array.isArray(tagIds) || tagIds.some((id) => typeof id !== "string" || !isUuid(id))) {
     throw new Error("invalid_resource");
   }
+  const normalizedTagIds = tagIds as string[];
   const categoryId = nullableString(input.categoryId);
   if (categoryId && !isUuid(categoryId)) throw new Error("invalid_resource");
   const lastVerifiedAt = nullableString(input.lastVerifiedAt);
@@ -100,7 +101,7 @@ export function normalizeKnowledgeManagementInput(value: unknown): KnowledgeMana
     visibility,
     status,
     lastVerifiedAt,
-    tagIds: [...new Set(tagIds)]
+    tagIds: [...new Set(normalizedTagIds)]
   };
 }
 
