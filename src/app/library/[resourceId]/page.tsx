@@ -6,12 +6,14 @@ import { Badge } from "@/core/ui/badge";
 import { ButtonLink, buttonClassName } from "@/core/ui/button";
 import { Card } from "@/core/ui/card";
 import { Icon } from "@/core/ui/icon";
+import { CollectionControl } from "@/knowledge/components/collection-control";
 import { FavoriteControl } from "@/knowledge/components/favorite-control";
 import { ReadLaterControl } from "@/knowledge/components/read-later-control";
 import type { ResourceType } from "@/knowledge/domain/resource";
 import { RecheckMembershipButton } from "@/app/access/_components/recheck-membership-button";
 import { loadLibraryPageContext } from "../_context";
 import { getPublishedLibraryResource } from "../_data";
+import { loadUserCollectionOptions } from "../_collections-data";
 import { loadUserFavoriteState } from "../_favorites-data";
 import { loadUserReadLaterState } from "../_read-later-data";
 import { getUserReadingProgress } from "../_reading-progress-data";
@@ -42,7 +44,7 @@ export default async function ResourceDetailPage({
 
   if (!resource) notFound();
 
-  const [progress, readLater, favorite] = await Promise.all([
+  const [progress, readLater, favorite, collections] = await Promise.all([
     resource.privatePdfPageCount
       ? getUserReadingProgress(
           context.userId,
@@ -51,7 +53,8 @@ export default async function ResourceDetailPage({
         )
       : Promise.resolve(null),
     loadUserReadLaterState(context.userId, resource.id),
-    loadUserFavoriteState(context.userId, resource.id)
+    loadUserFavoriteState(context.userId, resource.id),
+    loadUserCollectionOptions(context.userId, resource.id)
   ]);
 
   return (
@@ -134,6 +137,38 @@ export default async function ResourceDetailPage({
                   <DetailRow label={t("library.detail.category")} value={resource.category.name} />
                 ) : null}
               </dl>
+            </Card>
+
+            <Card className="p-5 md:p-6">
+              <Badge tone="info">{t("collection.label")}</Badge>
+              <p className="mt-4 text-sm font-semibold">{t("collection.resourceTitle")}</p>
+              <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
+                {t("collection.resourceDescription")}
+              </p>
+              <div className="mt-5">
+                <CollectionControl
+                  resourceId={resource.id}
+                  initialCollections={collections.data}
+                  initialAvailable={collections.available}
+                  labels={{
+                    empty: t("collection.resourceEmpty"),
+                    create: t("collection.createFirst"),
+                    add: t("collection.addResource"),
+                    adding: t("collection.addingResource"),
+                    remove: t("collection.removeResource"),
+                    removing: t("collection.removingResource"),
+                    manage: t("collection.manage"),
+                    unavailable: t("collection.unavailable"),
+                    mutationFailed: t("collection.resourceMutationFailed"),
+                    retry: t("collection.retry"),
+                    visibility: {
+                      private: t("collection.visibility.private"),
+                      unlisted: t("collection.visibility.unlisted"),
+                      public: t("collection.visibility.public")
+                    }
+                  }}
+                />
+              </div>
             </Card>
 
             <Card className="p-5 md:p-6">

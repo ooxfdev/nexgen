@@ -83,6 +83,29 @@ export async function listPublishedLibraryResources(): Promise<LibraryResource[]
   return ((data ?? []) as unknown as DbResourceRow[]).map(mapResource);
 }
 
+export async function listPublishedLibraryResourcesByIds(
+  resourceIds: string[]
+): Promise<LibraryResource[]> {
+  if (resourceIds.length === 0) return [];
+
+  const uniqueIds = [...new Set(resourceIds)].slice(0, 500);
+  const supabase = createAdminSupabaseClient();
+  const { data, error } = await supabase
+    .from("resources")
+    .select(librarySelect)
+    .in("id", uniqueIds)
+    .eq("status", "published")
+    .in("visibility", ["public", "members"])
+    .is("deleted_at", null)
+    .limit(uniqueIds.length);
+
+  if (error) {
+    throw new Error(`LIBRARY_RESOURCE_BATCH_READ_FAILED:${error.message}`);
+  }
+
+  return ((data ?? []) as unknown as DbResourceRow[]).map(mapResource);
+}
+
 export async function getPublishedLibraryResource(
   resourceId: string
 ): Promise<LibraryResource | null> {
