@@ -82,7 +82,12 @@ export async function GET(
       );
     }
 
-    const access = await resolveMembershipAccess(authorized.session);
+    // Private-file signing is stricter than ordinary page access: force a
+    // fresh Telegram entitlement check so cached membership cannot extend
+    // access to a newly issued bearer URL after a member leaves the group.
+    const access = await resolveMembershipAccess(authorized.session, {
+      force: true
+    });
     if (access.state === "locked") {
       return respond(
         NextResponse.json(
