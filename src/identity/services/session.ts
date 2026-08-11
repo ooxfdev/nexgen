@@ -34,7 +34,10 @@ export function verifySessionToken(
   token: string,
   secret: string
 ): NexgenSession | null {
-  const [payload, signature] = token.split(".");
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+
+  const [payload, signature] = parts;
   if (!payload || !signature) return null;
 
   const expected = sign(payload, secret);
