@@ -6,6 +6,7 @@ import {
   saveFavoriteState,
   type FavoriteRow
 } from "@/infrastructure/supabase/favorites";
+import { recordKnowledgeActivityEvent } from "@/infrastructure/supabase/knowledge-analytics";
 import type { FavoriteState } from "@/knowledge/domain/favorite";
 
 export type FavoriteLoad<T> = {
@@ -46,7 +47,18 @@ export async function favoriteUserResource(input: {
   userId: string;
   resourceId: string;
 }): Promise<FavoriteState> {
-  return mapState(await saveFavoriteState(input));
+  const state = mapState(await saveFavoriteState(input));
+  try {
+    await recordKnowledgeActivityEvent({
+      eventType: "knowledge.resource.saved",
+      userId: input.userId,
+      resourceId: input.resourceId,
+      saveKind: "favorite"
+    });
+  } catch (error) {
+    log("warn", "knowledge.favorite_analytics_failed", { error, ...input });
+  }
+  return state;
 }
 
 export async function unfavoriteUserResource(

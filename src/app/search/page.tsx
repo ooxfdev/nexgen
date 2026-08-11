@@ -25,6 +25,7 @@ import {
   interpolateUniversalSearchCopy
 } from "@/knowledge/application/universal-search-copy";
 import { ResourceCard } from "@/knowledge/components/resource-card";
+import { KnowledgeAnalyticsTracker } from "@/knowledge/components/knowledge-analytics-tracker";
 import {
   listUniversalSearchFacets,
   searchPublishedResources
@@ -113,6 +114,18 @@ export default async function SearchPage({
       activeNav="library"
       accountActions={<RecheckMembershipButton compact locale={context.locale} />}
     >
+      {!pristine ? (
+        <KnowledgeAnalyticsTracker
+          event={{
+            event: "search",
+            queryPresent: Boolean(filters.query),
+            page: filters.page,
+            type: filters.type ?? null,
+            category: filters.category ?? null,
+            tag: filters.tag ?? null
+          }}
+        />
+      ) : null}
       <div className="nexgen-grid mx-auto min-h-[calc(100vh-4rem)] max-w-[1440px] px-4 pb-28 pt-6 md:px-7 md:pt-8 lg:pb-10">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
           <div className="max-w-3xl">
