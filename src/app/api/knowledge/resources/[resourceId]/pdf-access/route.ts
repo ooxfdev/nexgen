@@ -62,7 +62,7 @@ export async function GET(
 
     const limit = rateLimit({
       key: `${requestFingerprint(request.headers, "private-pdf-access")}:${userId}`,
-      limit: 24,
+      limit: 8,
       windowSeconds: 60
     });
     if (!limit.allowed) {
