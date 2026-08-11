@@ -21,6 +21,7 @@ import {
   recordCollectionActivity,
   type CollectionActivityType
 } from "@/infrastructure/supabase/collection-activity";
+import { recordKnowledgeActivityEvent } from "@/infrastructure/supabase/knowledge-analytics";
 import { listPublishedLibraryResourcesByIds } from "./_data";
 import type { LibraryResource } from "@/knowledge/application/library-query";
 
@@ -166,6 +167,21 @@ export async function addUserCollectionResource(
     collectionId,
     resourceId
   });
+  try {
+    await recordKnowledgeActivityEvent({
+      eventType: "knowledge.resource.saved",
+      userId,
+      resourceId,
+      saveKind: "collection"
+    });
+  } catch (error) {
+    log("warn", "knowledge.collection_save_analytics_failed", {
+      userId,
+      collectionId,
+      resourceId,
+      error
+    });
+  }
   return true;
 }
 
