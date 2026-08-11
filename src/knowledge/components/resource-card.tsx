@@ -8,12 +8,14 @@ export function ResourceCard({
   resource,
   typeLabel,
   openLabel,
-  readLaterLabel
+  readLaterLabel,
+  favoriteLabel
 }: {
   resource: LibraryResource;
   typeLabel: string;
   openLabel: string;
   readLaterLabel?: string;
+  favoriteLabel?: string;
 }) {
   return (
     <Card className="group overflow-hidden transition hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-card)]">
@@ -42,6 +44,7 @@ export function ResourceCard({
             <Badge>{typeLabel}</Badge>
             {resource.category ? <Badge tone="info">{resource.category.name}</Badge> : null}
             {readLaterLabel ? <Badge tone="positive">{readLaterLabel}</Badge> : null}
+            {favoriteLabel ? <Badge tone="info">{favoriteLabel}</Badge> : null}
           </div>
         </div>
 
