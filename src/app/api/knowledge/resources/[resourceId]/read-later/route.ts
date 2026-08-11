@@ -136,6 +136,18 @@ async function handleReadLaterMutation(
       );
     }
 
+    if (action === "remove") {
+      await removeUserReadLater(userId, resourceId);
+      return respond(
+        NextResponse.json(
+          { removed: true, resourceId },
+          { headers: responseHeaders }
+        ),
+        200,
+        { userId, resourceId, action, outcome: "removed" }
+      );
+    }
+
     const resource = await getPublishedLibraryResource(resourceId);
     if (!resource) {
       return respond(
@@ -168,39 +180,27 @@ async function handleReadLaterMutation(
       );
     }
 
-    if (action === "status") {
-      const status = await parseStatus(request);
-      if (!status) {
-        return respond(
-          NextResponse.json(
-            { error: "invalid_status" },
-            { status: 400, headers: responseHeaders }
-          ),
-          400,
-          { userId, resourceId: resource.id, action, outcome: "invalid_status" }
-        );
-      }
-
-      const state = await setUserReadLaterStatus({
-        userId,
-        resourceId: resource.id,
-        status
-      });
+    const status = await parseStatus(request);
+    if (!status) {
       return respond(
-        NextResponse.json(state, { headers: responseHeaders }),
-        200,
-        { userId, resourceId: resource.id, action, status: state.status }
+        NextResponse.json(
+          { error: "invalid_status" },
+          { status: 400, headers: responseHeaders }
+        ),
+        400,
+        { userId, resourceId: resource.id, action, outcome: "invalid_status" }
       );
     }
 
-    await removeUserReadLater(userId, resource.id);
+    const state = await setUserReadLaterStatus({
+      userId,
+      resourceId: resource.id,
+      status
+    });
     return respond(
-      NextResponse.json(
-        { removed: true, resourceId: resource.id },
-        { headers: responseHeaders }
-      ),
+      NextResponse.json(state, { headers: responseHeaders }),
       200,
-      { userId, resourceId: resource.id, action, outcome: "removed" }
+      { userId, resourceId: resource.id, action, status: state.status }
     );
   } catch (error) {
     if (isAuthorizationError(error)) {
