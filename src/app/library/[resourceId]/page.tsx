@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import { notFound } from "next/navigation";
 import { createTranslator, type TranslationKey } from "@/core/i18n";
 import { AppShell } from "@/core/ui/app-shell";
@@ -126,7 +127,7 @@ export default async function ResourceDetailPage({
                   {t("reader.availableDescription", { pages: resource.privatePdfPageCount })}
                 </p>
                 <ButtonLink
-                  href={`/library/${resource.id}/read`}
+                  href={readerHref(resource.id)}
                   variant="primary"
                   className="mt-5 w-full"
                 >
@@ -167,4 +168,8 @@ function DetailRow({ label, value }: { label: string; value: string }) {
       <dd className="text-right font-medium text-[var(--text)]">{value}</dd>
     </div>
   );
+}
+
+function readerHref(resourceId: string): Route {
+  return `/library/${resourceId}/read` as Route;
 }
