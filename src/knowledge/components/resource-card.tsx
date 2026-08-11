@@ -2,7 +2,16 @@ import Link from "next/link";
 import { Badge } from "@/core/ui/badge";
 import { Card } from "@/core/ui/card";
 import { Icon } from "@/core/ui/icon";
-import type { LibraryResource } from "@/knowledge/application/library-query";
+
+export type ResourceCardResource = {
+  id: string;
+  title: string;
+  description: string | null;
+  originalCreator: string | null;
+  coverUrl: string | null;
+  category: { name: string } | null;
+  tags: Array<{ slug: string; name: string }>;
+};
 
 export function ResourceCard({
   resource,
@@ -11,7 +20,7 @@ export function ResourceCard({
   readLaterLabel,
   favoriteLabel
 }: {
-  resource: LibraryResource;
+  resource: ResourceCardResource;
   typeLabel: string;
   openLabel: string;
   readLaterLabel?: string;
