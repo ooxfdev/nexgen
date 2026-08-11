@@ -77,6 +77,25 @@ BEGIN
     RAISE EXCEPTION 'recovery verification failed: browser roles retained % non-SELECT catalog grants', actual;
   END IF;
 
+  SELECT count(*) INTO actual
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public'
+    AND c.relname = 'resource_reading_progress'
+    AND c.relrowsecurity;
+  IF actual <> 1 THEN
+    RAISE EXCEPTION 'recovery verification failed: reading progress RLS is not enabled';
+  END IF;
+
+  SELECT count(*) INTO actual
+  FROM information_schema.role_table_grants
+  WHERE grantee IN ('anon', 'authenticated')
+    AND table_schema = 'public'
+    AND table_name = 'resource_reading_progress';
+  IF actual <> 0 THEN
+    RAISE EXCEPTION 'recovery verification failed: browser roles retained % grants on reading progress', actual;
+  END IF;
+
   SELECT count(*) INTO actual FROM storage.buckets;
   IF actual <> 1 THEN
     RAISE EXCEPTION 'recovery verification failed: expected one R1 storage bucket, got %', actual;
