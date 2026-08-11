@@ -3,20 +3,15 @@ import {
   isResourceReviewDecision,
   type ResourceReviewDecision,
   type ResourceSubmissionInput,
-  type ResourceSubmissionRecord
+  type ResourceSubmissionRecord,
+  type ResourceSubmissionTaxonomy,
+  type ResourceTaxonomyOption
 } from "@/knowledge/domain/resource-submission";
 import {
   isResourceStatus,
   isResourceType,
   type ResourceStatus
 } from "@/knowledge/domain/resource";
-
-export type ResourceTaxonomyOption = { id: string; slug: string; name: string };
-
-export type ResourceSubmissionTaxonomy = {
-  categories: ResourceTaxonomyOption[];
-  tags: ResourceTaxonomyOption[];
-};
 
 type DbSubmissionRow = {
   id: string;
