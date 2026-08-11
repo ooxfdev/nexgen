@@ -106,7 +106,7 @@ test("Telegram Mini App verifier accepts valid init data and rejects tampering a
   );
 });
 
-test("session tokens reject payload tampering signature tampering and expiry", () => {
+test("session tokens reject payload tampering signature tampering expiry and non-canonical shapes", () => {
   const secret = "a-secure-test-session-secret-with-32-chars";
   const token = session.createSessionToken(
     { userId: "user-a", telegramUserId: "123456789" },
@@ -114,6 +114,7 @@ test("session tokens reject payload tampering signature tampering and expiry", (
     60
   );
   assert.equal(session.verifySessionToken(token, secret)?.userId, "user-a");
+  assert.equal(session.verifySessionToken(`${token}.extra`, secret), null);
 
   const [payload, signature] = token.split(".");
   const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
