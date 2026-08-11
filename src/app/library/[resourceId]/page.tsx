@@ -6,10 +6,12 @@ import { Badge } from "@/core/ui/badge";
 import { ButtonLink, buttonClassName } from "@/core/ui/button";
 import { Card } from "@/core/ui/card";
 import { Icon } from "@/core/ui/icon";
+import { ReadLaterControl } from "@/knowledge/components/read-later-control";
 import type { ResourceType } from "@/knowledge/domain/resource";
 import { RecheckMembershipButton } from "@/app/access/_components/recheck-membership-button";
 import { loadLibraryPageContext } from "../_context";
 import { getPublishedLibraryResource } from "../_data";
+import { loadUserReadLaterState } from "../_read-later-data";
 import { getUserReadingProgress } from "../_reading-progress-data";
 
 export const dynamic = "force-dynamic";
@@ -38,13 +40,16 @@ export default async function ResourceDetailPage({
 
   if (!resource) notFound();
 
-  const progress = resource.privatePdfPageCount
-    ? await getUserReadingProgress(
-        context.userId,
-        resource.id,
-        resource.privatePdfPageCount
-      )
-    : null;
+  const [progress, readLater] = await Promise.all([
+    resource.privatePdfPageCount
+      ? getUserReadingProgress(
+          context.userId,
+          resource.id,
+          resource.privatePdfPageCount
+        )
+      : Promise.resolve(null),
+    loadUserReadLaterState(context.userId, resource.id)
+  ]);
 
   return (
     <AppShell
@@ -126,6 +131,37 @@ export default async function ResourceDetailPage({
                   <DetailRow label={t("library.detail.category")} value={resource.category.name} />
                 ) : null}
               </dl>
+            </Card>
+
+            <Card className="p-5 md:p-6">
+              <Badge>{t("readLater.label")}</Badge>
+              <p className="mt-4 text-sm font-semibold">{t("readLater.title")}</p>
+              <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
+                {t("readLater.description")}
+              </p>
+              <div className="mt-5">
+                <ReadLaterControl
+                  resourceId={resource.id}
+                  initialStatus={readLater.data?.status ?? null}
+                  initialAvailable={readLater.available}
+                  labels={{
+                    save: t("readLater.save"),
+                    saving: t("readLater.saving"),
+                    savedTitle: t("readLater.savedTitle"),
+                    statusLabel: t("readLater.statusLabel"),
+                    remove: t("readLater.remove"),
+                    unavailable: t("readLater.unavailable"),
+                    mutationFailed: t("readLater.mutationFailed"),
+                    retry: t("readLater.retry"),
+                    statuses: {
+                      unread: t("readLater.status.unread"),
+                      reading: t("readLater.status.reading"),
+                      completed: t("readLater.status.completed"),
+                      archived: t("readLater.status.archived")
+                    }
+                  }}
+                />
+              </div>
             </Card>
 
             {resource.privatePdfPageCount ? (
