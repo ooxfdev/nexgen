@@ -1,4 +1,5 @@
 import { createTranslator, type TranslationKey } from "@/core/i18n";
+import { hasPermission } from "@/core/permissions/engine";
 import { AppShell } from "@/core/ui/app-shell";
 import { Badge } from "@/core/ui/badge";
 import { ButtonLink } from "@/core/ui/button";
@@ -14,6 +15,7 @@ import {
   interpolateSubmissionCopy
 } from "@/knowledge/application/resource-submission-copy";
 import { getKnowledgeAnalyticsCopy } from "@/knowledge/application/knowledge-analytics-copy";
+import { getResourceManagementCopy } from "@/knowledge/application/resource-management-copy";
 import {
   RESOURCE_RIGHTS_STATUSES,
   type ResourceRightsStatus,
@@ -44,6 +46,7 @@ export default async function ResourceReviewPage() {
   const t = createTranslator(context.locale);
   const copy = getResourceSubmissionCopy(context.locale);
   const analyticsCopy = getKnowledgeAnalyticsCopy(context.locale);
+  const managementCopy = getResourceManagementCopy(context.locale);
   const result = await safeQueue(context.userId);
   const rightsStatuses = Object.fromEntries(
     RESOURCE_RIGHTS_STATUSES.map((status) => [
@@ -69,6 +72,11 @@ export default async function ResourceReviewPage() {
           <ButtonLink href="/library/review/analytics" variant="secondary" size="sm">
             {analyticsCopy.nav}
           </ButtonLink>
+          {hasPermission(context.permissions, "admin.system") ? (
+            <ButtonLink href="/library/manage" variant="secondary" size="sm">
+              {managementCopy.title}
+            </ButtonLink>
+          ) : null}
         </div>
 
         <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
