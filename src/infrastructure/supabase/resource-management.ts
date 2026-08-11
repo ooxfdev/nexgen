@@ -37,12 +37,6 @@ type DbCategory = {
   archived_at: string | null;
 };
 
-type DbTag = {
-  id: string;
-  slug: string;
-  name: string;
-};
-
 const managedResourceSelect = [
   "id",
   "type",
