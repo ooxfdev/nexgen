@@ -18,22 +18,36 @@ The current Supabase organization is constrained by its active-project quota whi
 |---|---|
 | Development | Local Supabase plus fresh-database migration replay in CI |
 | Staging / hosted QA | Existing `Nexgen Development` Supabase project with Vercel Preview/Staging candidates |
-| Production | Vercel Production deployment target exists, but its runtime/data environment is not considered ready for real user traffic |
+| Production | Vercel Production runtime is configured and runtime-smoke validated, but currently shares the Nexgen cloud Supabase data project used for hosted QA |
 
 This is a budget-constrained bootstrap mode, **not** completion of R0.3 Environment Isolation. R0.3 remains IN_PROGRESS until Staging can be deployed and tested without touching a separate Production data environment.
 
-## Production promotion prerequisites
+## Bootstrap Production validation
 
-Before the hosted QA data environment is promoted for public Production traffic:
+The 2026-08-11 bootstrap Production proof established:
 
-- stop using it as a shared Staging target during the promotion window;
+- 15/15 required Vercel Production environment-variable keys present without exposing values;
+- exact `main` Production build and deployment succeeded;
+- protected `/api/health` smoke returned HTTP 200;
+- Telegram OIDC start parsed the Production server/OIDC environment and redirected to Telegram OAuth;
+- unauthenticated admin access remained denied;
+- membership and Telegram Mini App cross-origin mutation guards returned HTTP 403;
+- deployment-scoped runtime review found no unexpected failure on the new Production deployment;
+- Supabase Security Advisor returned zero findings.
+
+See `docs/r0.3-bootstrap-production-proof.md` for the evidence boundary and exact proof record.
+
+## Public launch controls while in bootstrap mode
+
+Before accepting broader public traffic while hosted QA and Production still share one Nexgen cloud data project:
+
+- stop using the shared cloud project for concurrent destructive Staging/QA work during Production operating windows;
 - clean or explicitly retain only approved data;
-- configure the Production runtime mode and final app URL;
-- configure a Production-ready data target and matching application configuration;
-- rotate pre-production credentials before public use;
-- validate Telegram authentication configuration and final redirect/trusted origins;
-- run security, migration, health, authentication and membership smoke tests;
-- complete the backup/recovery proof before accepting real user traffic.
+- keep Production credentials scoped to the Production Vercel environment and never copy them back into Development;
+- validate Telegram login and real Member / Non-member membership behavior after credential changes;
+- run the migration, health, authentication and membership smoke suite before meaningful releases;
+- repeat the backup/recovery drill before risky migrations;
+- preserve the known R0.3 isolation gap until a dedicated Staging data environment can be funded.
 
 When budget allows, restore the roadmap target by adding a dedicated cloud Staging environment separate from Production.
 
