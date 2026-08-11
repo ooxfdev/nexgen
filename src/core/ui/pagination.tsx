@@ -40,7 +40,11 @@ export function Pagination({
         </span>
       )}
 
-      <span className="text-xs font-semibold text-[var(--text-muted)]" aria-live="polite">
+      <span
+        className="text-xs font-semibold text-[var(--text-muted)]"
+        aria-live="polite"
+        data-page={page}
+      >
         {labels.page}
       </span>
 
