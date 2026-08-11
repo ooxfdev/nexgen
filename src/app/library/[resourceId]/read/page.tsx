@@ -9,6 +9,7 @@ import { RecheckMembershipButton } from "@/app/access/_components/recheck-member
 import { loadLibraryPageContext } from "../../_context";
 import { getPublishedLibraryResource } from "../../_data";
 import { getReadablePrivatePdf } from "../../_private-pdf-data";
+import { getUserReadingProgress } from "../../_reading-progress-data";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,11 @@ export default async function PrivatePdfReaderPage({
 
   if (!resource || !pdf || resource.type !== "pdf") notFound();
 
+  const progress = await getUserReadingProgress(
+    context.userId,
+    resource.id,
+    pdf.pageCount
+  );
   const t = createTranslator(context.locale);
 
   return (
@@ -53,13 +59,19 @@ export default async function PrivatePdfReaderPage({
             </h1>
           </div>
           <p className="max-w-xl text-xs leading-5 text-[var(--text-muted)] md:text-right">
-            {t("reader.accessDescription")}
+            {progress
+              ? t("reader.resumeDescription", {
+                  page: progress.currentPage,
+                  percent: progress.progressPercent
+                })
+              : t("reader.accessDescription")}
           </p>
         </div>
 
         <PrivatePdfReader
           resourceId={resource.id}
           totalPages={pdf.pageCount}
+          initialPage={progress?.currentPage ?? 1}
           labels={{
             previous: t("reader.previous"),
             next: t("reader.next"),
@@ -72,7 +84,10 @@ export default async function PrivatePdfReaderPage({
             loadingDescription: t("reader.loadingDescription"),
             errorTitle: t("reader.errorTitle"),
             errorDescription: t("reader.errorDescription"),
-            frameTitle: t("reader.frameTitle")
+            frameTitle: t("reader.frameTitle"),
+            progressSaved: t("reader.progressSaved"),
+            progressSaveFailed: t("reader.progressSaveFailed"),
+            progressRetry: t("reader.progressRetry")
           }}
         />
       </div>
