@@ -7,11 +7,13 @@ import type { LibraryResource } from "@/knowledge/application/library-query";
 export function ResourceCard({
   resource,
   typeLabel,
-  openLabel
+  openLabel,
+  readLaterLabel
 }: {
   resource: LibraryResource;
   typeLabel: string;
   openLabel: string;
+  readLaterLabel?: string;
 }) {
   return (
     <Card className="group overflow-hidden transition hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-card)]">
@@ -39,6 +41,7 @@ export function ResourceCard({
           <div className="absolute left-3 top-3 flex flex-wrap gap-2">
             <Badge>{typeLabel}</Badge>
             {resource.category ? <Badge tone="info">{resource.category.name}</Badge> : null}
+            {readLaterLabel ? <Badge tone="positive">{readLaterLabel}</Badge> : null}
           </div>
         </div>
 
