@@ -36,6 +36,32 @@ create table public.resource_collection_items (
 create index resource_collection_items_resource_idx
   on public.resource_collection_items (resource_id, added_at desc);
 
+create or replace function public.touch_resource_collection_updated_at()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  target_collection_id uuid;
+begin
+  if tg_op = 'DELETE' then
+    target_collection_id := old.collection_id;
+  else
+    target_collection_id := new.collection_id;
+  end if;
+
+  update public.resource_collections
+  set updated_at = now()
+  where id = target_collection_id;
+
+  return null;
+end;
+$$;
+
+create trigger resource_collection_items_touch_collection
+  after insert or delete on public.resource_collection_items
+  for each row execute function public.touch_resource_collection_updated_at();
+
 alter table public.resource_collections enable row level security;
 alter table public.resource_collection_items enable row level security;
 
