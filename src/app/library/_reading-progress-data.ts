@@ -3,6 +3,7 @@ import {
   readReadingProgress,
   upsertReadingProgress
 } from "@/infrastructure/supabase/reading-progress";
+import { recordKnowledgeActivityEvent } from "@/infrastructure/supabase/knowledge-analytics";
 import {
   isValidReadingPage,
   readingProgressPercent,
@@ -48,7 +49,7 @@ export async function saveUserReadingProgress(input: {
   }
 
   const stored = await upsertReadingProgress(input);
-  return {
+  const progress: ReadingProgress = {
     resourceId: stored.resourceId,
     currentPage: stored.currentPage,
     totalPages: stored.totalPages,
@@ -58,4 +59,22 @@ export async function saveUserReadingProgress(input: {
     ),
     lastReadAt: stored.lastReadAt
   };
+
+  if (progress.progressPercent === 100) {
+    try {
+      await recordKnowledgeActivityEvent({
+        eventType: "knowledge.resource.completed",
+        userId: input.userId,
+        resourceId: input.resourceId
+      });
+    } catch (error) {
+      log("warn", "knowledge.reading_completion_analytics_failed", {
+        error,
+        userId: input.userId,
+        resourceId: input.resourceId
+      });
+    }
+  }
+
+  return progress;
 }
