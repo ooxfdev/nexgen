@@ -7,18 +7,18 @@ import { Icon } from "./icon";
 import { IconButton } from "./icon-button";
 
 const mobileNav = [
-  ["nav.home", "home", "/"],
-  ["nav.discover", "discover", "#discover"],
-  ["nav.trade", "trade", "#trade"],
-  ["nav.community", "community", "#community"],
-  ["nav.profile", "profile", "#profile"]
+  ["home", "nav.home", "home", "/"],
+  ["library", "nav.library", "discover", "/library"],
+  ["trade", "nav.trade", "trade", "#trade"],
+  ["community", "nav.community", "community", "#community"],
+  ["profile", "nav.profile", "profile", "#profile"]
 ] as const;
 
 const desktopNav = [
-  ["nav.home", "home", "/"],
-  ["nav.community", "community", "#community"],
-  ["nav.discover", "discover", "#discover"],
-  ["nav.trade", "trade", "#trade"]
+  ["home", "nav.home", "home", "/"],
+  ["community", "nav.community", "community", "#community"],
+  ["library", "nav.library", "discover", "/library"],
+  ["trade", "nav.trade", "trade", "#trade"]
 ] as const;
 
 type AppShellViewer = {
@@ -26,16 +26,20 @@ type AppShellViewer = {
   firstName: string;
 };
 
+type ActiveNav = "home" | "library";
+
 export function AppShell({
   children,
   viewer,
   locale,
-  accountActions
+  accountActions,
+  activeNav = "home"
 }: {
   children: ReactNode;
   viewer: AppShellViewer;
   locale: Locale;
   accountActions?: ReactNode;
+  activeNav?: ActiveNav;
 }) {
   const translate = createTranslator(locale);
   const identityLabel = viewer.telegramUsername
@@ -56,21 +60,24 @@ export function AppShell({
         </div>
 
         <nav className="mt-8 space-y-1" aria-label={translate("home.workspaceNav")}>
-          {desktopNav.map(([label, icon, href], index) => (
-            <Link
-              key={label}
-              href={href}
-              aria-current={index === 0 ? "page" : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-[var(--radius-md)] px-3 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
-                index === 0
-                  ? "bg-[var(--surface-active)] text-[var(--text)]"
-                  : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
-              }`}
-            >
-              <Icon name={icon} />
-              <span>{translate(label)}</span>
-            </Link>
-          ))}
+          {desktopNav.map(([navKey, label, icon, href]) => {
+            const active = navKey === activeNav;
+            return (
+              <Link
+                key={navKey}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-11 items-center gap-3 rounded-[var(--radius-md)] px-3 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
+                  active
+                    ? "bg-[var(--surface-active)] text-[var(--text)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
+                }`}
+              >
+                <Icon name={icon} />
+                <span>{translate(label)}</span>
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="mt-7 border-t border-[var(--border)] pt-6">
@@ -127,19 +134,22 @@ export function AppShell({
       </div>
 
       <nav className="fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--surface-overlay)_95%,transparent)] p-1.5 shadow-[var(--shadow-overlay)] backdrop-blur-xl lg:hidden" aria-label={translate("home.workspaceNav")}>
-        {mobileNav.map(([label, icon, href], index) => (
-          <Link
-            key={label}
-            href={href}
-            aria-current={index === 0 ? "page" : undefined}
-            className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] text-[10px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
-              index === 0 ? "bg-[var(--surface-active)] text-[var(--accent)]" : "text-[var(--text-muted)]"
-            }`}
-          >
-            <Icon name={icon} size={17} />
-            <span>{translate(label)}</span>
-          </Link>
-        ))}
+        {mobileNav.map(([navKey, label, icon, href]) => {
+          const active = navKey === activeNav;
+          return (
+            <Link
+              key={navKey}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] text-[10px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
+                active ? "bg-[var(--surface-active)] text-[var(--accent)]" : "text-[var(--text-muted)]"
+              }`}
+            >
+              <Icon name={icon} size={17} />
+              <span>{translate(label)}</span>
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );
