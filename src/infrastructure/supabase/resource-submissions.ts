@@ -66,7 +66,12 @@ const submissionSelect = [
 export async function listResourceSubmissionTaxonomy(): Promise<ResourceSubmissionTaxonomy> {
   const supabase = createAdminSupabaseClient();
   const [categoriesResult, tagsResult] = await Promise.all([
-    supabase.from("resource_categories").select("id,slug,name").order("name").limit(100),
+    supabase
+      .from("resource_categories")
+      .select("id,slug,name")
+      .is("archived_at", null)
+      .order("name")
+      .limit(100),
     supabase.from("resource_tags").select("id,slug,name").order("name").limit(200)
   ]);
   if (categoriesResult.error) {
