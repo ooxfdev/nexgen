@@ -49,8 +49,8 @@ jobs:
           version: 2.113.0
           github-token: ${{ github.token }}
 
-      - name: Start fresh local database and apply migrations
-        run: supabase db start
+      - name: Start fresh local Supabase stack and apply migrations
+        run: supabase start
 
       - name: Replay migrations from empty state
         run: supabase db reset --local --no-seed
