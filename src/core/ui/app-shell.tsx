@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { createTranslator, type Locale } from "@/core/i18n";
 import { Badge } from "./badge";
-import { Button } from "./button";
+import { Button, ButtonLink } from "./button";
 import { Icon } from "./icon";
 import { IconButton } from "./icon-button";
 
@@ -112,6 +112,10 @@ export function AppShell({
               <span className="font-bold">{translate("brand.name")}</span>
             </div>
             <div className="ml-auto flex items-center gap-2">
+              <ButtonLink href="/search" variant="ghost" size="sm" aria-label={translate("common.search")}>
+                <Icon name="search" size={15} />
+                <span className="hidden sm:inline">{translate("common.search")}</span>
+              </ButtonLink>
               <IconButton type="button" aria-label={translate("common.notifications")}>
                 <Icon name="bell" />
               </IconButton>

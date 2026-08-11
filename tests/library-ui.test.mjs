@@ -195,10 +195,13 @@ test("Library route implements required R1.2 states and shared primitives", () =
 test("server Library adapter only returns publishable non-deleted resources", () => {
   const adapter = fs.readFileSync(new URL("../src/app/library/_data.ts", import.meta.url), "utf8");
   const context = fs.readFileSync(new URL("../src/app/library/_context.ts", import.meta.url), "utf8");
+  const knowledgeContext = fs.readFileSync(new URL("../src/app/_knowledge-context.ts", import.meta.url), "utf8");
 
   assert.match(adapter, /createAdminSupabaseClient/);
   assert.match(adapter, /\.eq\("status", "published"\)/);
   assert.match(adapter, /\.in\("visibility", \["public", "members"\]\)/);
   assert.match(adapter, /\.is\("deleted_at", null\)/);
-  assert.match(context, /requirePermission\(permissions, "knowledge\.read"\)/);
+  assert.match(context, /loadKnowledgePageContext as loadLibraryPageContext/);
+  assert.match(knowledgeContext, /requireActivePageAccess/);
+  assert.match(knowledgeContext, /requirePermission\(permissions, "knowledge\.read"\)/);
 });
