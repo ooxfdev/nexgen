@@ -46,6 +46,36 @@ function isUsableSignedUrl(value: string): boolean {
   }
 }
 
+async function requestPdfAccess(
+  resourceId: string,
+  totalPages: number
+): Promise<PdfAccessResponse> {
+  const response = await fetch(
+    `/api/knowledge/resources/${encodeURIComponent(resourceId)}/pdf-access`,
+    {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { accept: "application/json" }
+    }
+  );
+
+  if (!response.ok) throw new Error("PDF_ACCESS_FAILED");
+  const payload = (await response.json()) as Partial<PdfAccessResponse>;
+  if (
+    typeof payload.signedUrl !== "string" ||
+    !isUsableSignedUrl(payload.signedUrl) ||
+    !Number.isInteger(payload.expiresInSeconds) ||
+    (payload.expiresInSeconds ?? 0) <= 0 ||
+    !Number.isInteger(payload.pageCount) ||
+    payload.pageCount !== totalPages
+  ) {
+    throw new Error("PDF_ACCESS_INVALID_RESPONSE");
+  }
+
+  return payload as PdfAccessResponse;
+}
+
 export function PrivatePdfReader({
   resourceId,
   totalPages,
@@ -67,30 +97,8 @@ export function PrivatePdfReader({
       setError(false);
 
       try {
-        const response = await fetch(
-          `/api/knowledge/resources/${encodeURIComponent(resourceId)}/pdf-access`,
-          {
-            method: "GET",
-            credentials: "same-origin",
-            cache: "no-store",
-            headers: { accept: "application/json" }
-          }
-        );
-
-        if (!response.ok) throw new Error("PDF_ACCESS_FAILED");
-        const payload = (await response.json()) as Partial<PdfAccessResponse>;
-        if (
-          typeof payload.signedUrl !== "string" ||
-          !isUsableSignedUrl(payload.signedUrl) ||
-          !Number.isInteger(payload.expiresInSeconds) ||
-          (payload.expiresInSeconds ?? 0) <= 0 ||
-          !Number.isInteger(payload.pageCount) ||
-          payload.pageCount !== totalPages
-        ) {
-          throw new Error("PDF_ACCESS_INVALID_RESPONSE");
-        }
-
-        setAccess(payload as PdfAccessResponse);
+        const payload = await requestPdfAccess(resourceId, totalPages);
+        setAccess(payload);
       } catch {
         setError(true);
       } finally {
@@ -101,8 +109,25 @@ export function PrivatePdfReader({
   );
 
   useEffect(() => {
-    void loadAccess();
-  }, [loadAccess]);
+    let active = true;
+
+    void requestPdfAccess(resourceId, totalPages)
+      .then((payload) => {
+        if (!active) return;
+        setAccess(payload);
+        setError(false);
+      })
+      .catch(() => {
+        if (active) setError(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [resourceId, totalPages]);
 
   useEffect(() => {
     if (!access) return;
@@ -223,7 +248,6 @@ export function PrivatePdfReader({
 
       <div className="bg-[var(--bg)] p-2 sm:p-3 md:p-5">
         <iframe
-          key={frameSrc}
           src={frameSrc}
           title={labels.frameTitle}
           referrerPolicy="no-referrer"
