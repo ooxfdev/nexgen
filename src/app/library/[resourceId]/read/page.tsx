@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import { notFound } from "next/navigation";
 import { createTranslator } from "@/core/i18n";
 import { AppShell } from "@/core/ui/app-shell";
@@ -37,7 +38,7 @@ export default async function PrivatePdfReaderPage({
       <div className="nexgen-grid mx-auto min-h-[calc(100vh-4rem)] max-w-[1440px] px-3 pb-28 pt-4 sm:px-4 md:px-7 md:pt-6 lg:pb-8">
         <div className="mb-4 flex flex-col gap-4 md:mb-5 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0">
-            <ButtonLink href={`/library/${resource.id}`} variant="ghost" size="sm">
+            <ButtonLink href={resourceHref(resource.id)} variant="ghost" size="sm">
               <span aria-hidden="true">←</span>
               {t("reader.backToResource")}
             </ButtonLink>
@@ -77,4 +78,8 @@ export default async function PrivatePdfReaderPage({
       </div>
     </AppShell>
   );
+}
+
+function resourceHref(resourceId: string): Route {
+  return `/library/${resourceId}` as Route;
 }
