@@ -11,7 +11,7 @@ State: **IN_PROGRESS**
 |---|---|---|
 | R0.1 Repository Audit | COMPLETE | New-repo assessment documented |
 | R0.2 Architecture Foundation | COMPLETE | Modular Monolith docs/ADRs present; module-boundary guard and promoted production build verified |
-| R0.3 Environment Isolation | BOOTSTRAP MODE / dedicated Production pending | Local/CI Development + cloud hosted QA; dedicated Staging/Production data isolation remains pending |
+| R0.3 Environment Isolation | IN_PROGRESS / bootstrap Production validated | Production runtime/configuration and protected smoke are validated; dedicated Staging/Production data isolation remains pending |
 | R0.4 Database Foundation | DEVELOPMENT VERIFIED | Four versioned migrations applied; RLS/security advisors verified in Development |
 | R0.5 Telegram Identity | COMPLETE | Telegram OIDC login + real Member / Non-member / Join / Leave E2E verified against Development |
 | R0.6 Permission Engine | COMPLETE | Central request permission guard + live Member 403 / unauthenticated 401 smoke + Development role/privilege validation |
@@ -27,10 +27,9 @@ State: **IN_PROGRESS**
 
 R0 must **not** be marked COMPLETE yet.
 
-Remaining Foundation blockers / verification:
+Remaining Foundation blocker:
 
-- The zero-cost bootstrap topology uses local/CI Development and the existing Nexgen cloud data project for hosted QA; R0.3 still lacks a separate Production data environment and permanent Staging/Production isolation.
-- Production runtime configuration is not ready for public traffic; fresh Production-only credentials and secret rotation belong to the R0.3 launch transition.
+- The zero-cost bootstrap topology uses local/CI Development and the existing Nexgen cloud data project for hosted QA and bootstrap Production. Production runtime configuration is now validated, but R0.3 still lacks a dedicated cloud Staging data environment separate from Production data/storage.
 
 ## R0.2 architecture validation — 2026-08-10
 
@@ -41,6 +40,20 @@ Remaining Foundation blockers / verification:
 - The architecture verification record is maintained in `docs/architecture/verification.md`.
 
 R0.2 is **COMPLETE** because the required architecture deliverables exist and the current promoted codebase passes executable module-boundary and production-build validation.
+
+## R0.3 bootstrap Production validation — 2026-08-11
+
+- Vercel Production contains all **15/15 required environment-variable keys**; the verification printed key presence only and did not expose values.
+- Temporary verification run `31445069422` checked out exact `main` commit `3a79273e636dd5af23f9006b91490bd6036bdc55`, built the exact Production artifact and deployed it successfully.
+- Vercel deployment `dpl_3fAokYkg3rSnmWGPcvY5VzGgiN6p` is Production `READY` and tied to that exact `main` commit.
+- Protected Production runtime smoke passed: health 200, Telegram OIDC start 307 to Telegram OAuth, unauthenticated admin boundary denied, membership cross-origin mutation 403, and Telegram Mini App cross-origin mutation 403.
+- Successful OIDC start proves the application can parse the required Production server environment and Telegram OIDC configuration at runtime.
+- Deployment-scoped runtime logs showed no unexpected runtime failure on the new deployment. The only error-level entry was the deliberately triggered `MUTATION_ORIGIN_REJECTED` 403 from the security smoke. Older `NEXGEN_SESSION_SECRET` configuration errors belonged to pre-fix deployments.
+- Supabase Security Advisor was re-run after the bootstrap Production work and returned zero findings.
+- Sensitive credential values were not exported into logs or documentation. This proof establishes key presence and runtime configuration parsing; it does not claim independent provider-API validity of sensitive credentials beyond normal application/runtime behavior.
+- Supabase Branching was evaluated as a possible isolation workaround but was quoted at `$0.01344/hour`, so no paid branch was created.
+
+R0.3 remains **IN_PROGRESS** because the roadmap's dedicated Staging/Production data isolation exit condition is still not met. See `docs/r0.3-bootstrap-production-proof.md`.
 
 ## R0.9 hosted validation — 2026-08-10
 
@@ -76,7 +89,7 @@ R0.10 is **COMPLETE** because the roadmap exit test and the server-side rollout 
 - An authenticated `vercel curl` smoke against the protected deployment returned HTTP 200 from `/api/health` without disabling Deployment Protection.
 - A safe Telegram OIDC callback without credentials returned the existing HTTP 307 failure redirect and echoed a correlation request ID.
 - Vercel Runtime Logs contained `telegram.oidc_callback.started` and `telegram.oidc_callback.failed` with the same request ID, route, status and duration. The failure identified the missing runtime configuration by variable name only; no secret value, token, cookie, OAuth code or PKCE material was emitted.
-- The proof exposed a separate Production configuration gap. That is an environment-readiness issue under R0.3 and does not weaken the R0.11 telemetry proof.
+- The proof exposed a separate Production configuration gap. That gap has since been addressed at the bootstrap runtime level under R0.3; dedicated environment isolation remains separate.
 
 R0.11 is **COMPLETE** because a failed important Production request is now directly investigable from hosted runtime telemetry by correlation ID without exposing credential material.
 
