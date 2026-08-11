@@ -103,10 +103,15 @@ export default async function LibraryPage({
 
           <form action="/library" method="get" className="flex w-full gap-2 xl:max-w-lg">
             {readLaterFilters.view === "saved" ? (
-              <input type="hidden" name="view" value="saved" />
+              <Input type="hidden" name="view" value="saved" className="hidden" />
             ) : null}
             {readLaterFilters.status ? (
-              <input type="hidden" name="readStatus" value={readLaterFilters.status} />
+              <Input
+                type="hidden"
+                name="readStatus"
+                value={readLaterFilters.status}
+                className="hidden"
+              />
             ) : null}
             <div className="relative min-w-0 flex-1">
               <span className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-[var(--text-subtle)]">
