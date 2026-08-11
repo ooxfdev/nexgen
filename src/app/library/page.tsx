@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import Link from "next/link";
 import { createTranslator, type TranslationKey } from "@/core/i18n";
 import { AppShell } from "@/core/ui/app-shell";
@@ -215,7 +216,7 @@ function FilterLink({
   active,
   label
 }: {
-  href: string;
+  href: Route;
   active: boolean;
   label: string;
 }) {
@@ -237,7 +238,7 @@ function FilterLink({
 function libraryHref(
   filters: LibraryFilters,
   patch: Partial<LibraryFilters>
-): string {
+): Route {
   const next = { ...filters, ...patch };
   const query = new URLSearchParams();
   if (next.query) query.set("q", next.query);
@@ -246,5 +247,5 @@ function libraryHref(
   if (next.tag) query.set("tag", next.tag);
   if (next.sort !== "newest") query.set("sort", next.sort);
   const value = query.toString();
-  return value ? `/library?${value}` : "/library";
+  return (value ? `/library?${value}` : "/library") as Route;
 }
