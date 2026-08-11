@@ -145,7 +145,7 @@ test("reader resumes and saves only the current page with debounce and retry han
   assert.match(reader, /labels\.progressRetry/);
 });
 
-test("resource detail and reader page expose Continue Reading without adding Read Later state", () => {
+test("R1.5 preserves Continue Reading while Read Later remains a separate state", () => {
   const detail = fs.readFileSync(
     new URL("../src/app/library/[resourceId]/page.tsx", import.meta.url),
     "utf8"
@@ -166,8 +166,25 @@ test("resource detail and reader page expose Continue Reading without adding Rea
   assert.match(readerPage, /getUserReadingProgress/);
   assert.match(readerPage, /initialPage=\{progress\?\.currentPage \?\? 1\}/);
   assert.match(english, /"reader\.continue": "Continue from page \{page\}"/);
-  assert.doesNotMatch(detail, /read_later|readLater/i);
-  assert.doesNotMatch(readerPage, /read_later|readLater/i);
+  assert.doesNotMatch(readerPage, /ReadLaterControl/);
+});
+
+test("reading-progress save best-effort synchronizes Read Later without moving its business rules into the reader", () => {
+  const route = fs.readFileSync(
+    new URL(
+      "../src/app/api/knowledge/resources/[resourceId]/reading-progress/route.ts",
+      import.meta.url
+    ),
+    "utf8"
+  );
+  const reader = fs.readFileSync(
+    new URL("../src/knowledge/components/private-pdf-reader.tsx", import.meta.url),
+    "utf8"
+  );
+
+  assert.match(route, /synchronizeReadLaterFromProgress/);
+  assert.match(route, /progressPercent: progress\.progressPercent/);
+  assert.doesNotMatch(reader, /READ_LATER_STATUSES|advanceReadLaterStatusFromProgress/);
 });
 
 test("recovery proof preserves reading-progress privacy after recreate-from-empty", () => {
