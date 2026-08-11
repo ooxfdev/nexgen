@@ -15,6 +15,7 @@ export type LibraryFacet = {
 export type LibraryResource = ResourceRecord & {
   category: LibraryFacet | null;
   tags: LibraryFacet[];
+  privatePdfPageCount: number | null;
 };
 
 export type LibraryFilters = {
