@@ -8,10 +8,12 @@ import {
   type ResourceTaxonomyOption
 } from "@/knowledge/domain/resource-submission";
 import {
+  isResourceRightsStatus,
   isResourceStatus,
   isResourceType,
   type ResourceStatus
 } from "@/knowledge/domain/resource";
+import type { ResourceRightsReviewInput } from "@/knowledge/domain/resource-rights";
 
 type DbSubmissionRow = {
   id: string;
@@ -23,6 +25,8 @@ type DbSubmissionRow = {
   cover_url: string | null;
   category_id: string | null;
   language: string;
+  rights_status: string;
+  last_verified_at: string | null;
   status: string;
   created_by_user_id: string | null;
   submitted_at: string | null;
@@ -45,6 +49,8 @@ const submissionSelect = [
   "cover_url",
   "category_id",
   "language",
+  "rights_status",
+  "last_verified_at",
   "status",
   "created_by_user_id",
   "submitted_at",
@@ -155,15 +161,21 @@ export async function reviewResourceSubmission(
   resourceId: string,
   reviewerUserId: string,
   decision: ResourceReviewDecision,
-  note: string | null
+  note: string | null,
+  rights: ResourceRightsReviewInput | null
 ): Promise<ResourceStatus> {
   if (!isResourceReviewDecision(decision)) throw new Error("RESOURCE_REVIEW_DECISION_INVALID");
+  if (decision === "approve" && !rights) throw new Error("RESOURCE_REVIEW_RIGHTS_REQUIRED");
   const supabase = createAdminSupabaseClient();
-  const { data, error } = await supabase.rpc("review_resource_submission", {
+  const { data, error } = await supabase.rpc("review_resource_submission_with_rights", {
     p_resource_id: resourceId,
     p_reviewer_user_id: reviewerUserId,
     p_decision: decision,
-    p_note: note
+    p_note: note,
+    p_rights_status: rights?.rightsStatus ?? null,
+    p_source_url: rights?.sourceUrl ?? null,
+    p_original_creator: rights?.originalCreator ?? null,
+    p_rights_verified: rights?.rightsVerified ?? false
   });
   if (error) throw new Error(`RESOURCE_REVIEW_FAILED:${error.message}`);
   if (typeof data !== "string" || !isResourceStatus(data)) {
@@ -176,6 +188,9 @@ function mapSubmission(row: DbSubmissionRow): ResourceSubmissionRecord {
   if (!isResourceType(row.type)) throw new Error(`RESOURCE_SUBMISSION_INVALID_TYPE:${row.type}`);
   if (!isResourceStatus(row.status)) {
     throw new Error(`RESOURCE_SUBMISSION_INVALID_STATUS:${row.status}`);
+  }
+  if (!isResourceRightsStatus(row.rights_status)) {
+    throw new Error(`RESOURCE_SUBMISSION_INVALID_RIGHTS_STATUS:${row.rights_status}`);
   }
   if (!row.created_by_user_id || !row.source_url) {
     throw new Error(`RESOURCE_SUBMISSION_INVALID_ROW:${row.id}`);
@@ -193,6 +208,8 @@ function mapSubmission(row: DbSubmissionRow): ResourceSubmissionRecord {
     tagIds: (row.resource_tag_links ?? [])
       .map((link) => link.tag_id)
       .filter((id): id is string => typeof id === "string"),
+    rightsStatus: row.rights_status,
+    lastVerifiedAt: row.last_verified_at,
     status: row.status,
     createdByUserId: row.created_by_user_id,
     submittedAt: row.submitted_at,
