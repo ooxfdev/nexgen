@@ -85,6 +85,11 @@ jobs:
           PGPASSWORD: postgres
         run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/reading-progress-verify.sql
 
+      - name: Verify Read Later privacy boundary
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/read-later-verify.sql
+
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup || true
