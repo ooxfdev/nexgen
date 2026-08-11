@@ -51,17 +51,17 @@ BEGIN
     (hidden_tag_id, 'pending-secret', 'Pending Secret');
 
   INSERT INTO public.resources(
-    id, type, title, description, original_creator, category_id,
-    rights_status, status, visibility, published_at
+    id, type, title, description, source_url, original_creator, category_id,
+    rights_status, status, visibility, last_verified_at, published_at
   )
   VALUES
-    (article_id, 'article', 'Risk Framework', 'Position sizing and risk controls', 'Nexgen Research', category_id, 'external', 'published', 'members', now()),
-    (tool_id, 'tool', 'Risk Calculator', 'A practical risk utility', 'Nexgen Tools', category_id, 'external', 'published', 'public', now() - interval '1 minute'),
-    (unrelated_id, 'website', 'Market Calendar', 'Economic events', 'Example', null, 'external', 'published', 'members', now() - interval '2 minutes'),
-    (pending_id, 'article', 'Risk Pending Secret', 'Must never be searchable', 'Private Reviewer', hidden_category_id, 'external', 'pending_review', 'reviewers', null),
-    (reviewer_only_id, 'article', 'Risk Reviewer Only', 'Must never be searchable', 'Private Reviewer', hidden_category_id, 'external', 'published', 'reviewers', now()),
-    (deleted_id, 'article', 'Risk Deleted', 'Must never be searchable', 'Deleted', category_id, 'external', 'published', 'members', now()),
-    (research_id, 'research', 'Risk Research', 'Published but outside R1.9 type scope', 'Research', category_id, 'external', 'published', 'members', now());
+    (article_id, 'article', 'Risk Framework', 'Position sizing and risk controls', 'https://example.com/risk-framework', 'Nexgen Research', category_id, 'external', 'published', 'members', now(), now()),
+    (tool_id, 'tool', 'Risk Calculator', 'A practical risk utility', 'https://example.com/risk-calculator', 'Nexgen Tools', category_id, 'external', 'published', 'public', now(), now() - interval '1 minute'),
+    (unrelated_id, 'website', 'Market Calendar', 'Economic events', 'https://example.com/calendar', 'Example', null, 'external', 'published', 'members', now(), now() - interval '2 minutes'),
+    (pending_id, 'article', 'Risk Pending Secret', 'Must never be searchable', 'https://example.com/pending', 'Private Reviewer', hidden_category_id, 'external', 'pending_review', 'reviewers', null, null),
+    (reviewer_only_id, 'article', 'Risk Reviewer Only', 'Must never be searchable', 'https://example.com/reviewer-only', 'Private Reviewer', hidden_category_id, 'external', 'published', 'reviewers', now(), now()),
+    (deleted_id, 'article', 'Risk Deleted', 'Must never be searchable', 'https://example.com/deleted', 'Deleted', category_id, 'external', 'published', 'members', now(), now()),
+    (research_id, 'research', 'Risk Research', 'Published but outside R1.9 type scope', 'https://example.com/research', 'Research', category_id, 'external', 'published', 'members', now(), now());
 
   UPDATE public.resources SET deleted_at = now() WHERE id = deleted_id;
 

@@ -181,7 +181,16 @@ BEGIN
     RAISE EXCEPTION 'R1.8 verification failed: owner resubmission invariant mismatch';
   END IF;
 
-  current_status := public.review_resource_submission(v_resource_id, reviewer, 'approve', null);
+  current_status := public.review_resource_submission_with_rights(
+    v_resource_id,
+    reviewer,
+    'approve',
+    null,
+    'external',
+    'https://example.com/r18-revised',
+    'Example Creator',
+    true
+  );
   IF current_status <> 'published' THEN
     RAISE EXCEPTION 'R1.8 verification failed: approve did not publish';
   END IF;
@@ -192,6 +201,7 @@ BEGIN
     AND r.status = 'published'
     AND r.visibility = 'members'
     AND r.published_at is not null
+    AND r.last_verified_at is not null
     AND r.reviewed_at is not null
     AND r.reviewed_by_user_id = reviewer;
   IF actual <> 1 THEN

@@ -13,7 +13,11 @@ import {
   getResourceSubmissionCopy,
   interpolateSubmissionCopy
 } from "@/knowledge/application/resource-submission-copy";
-import { type ResourceType } from "@/knowledge/domain/resource";
+import {
+  RESOURCE_RIGHTS_STATUSES,
+  type ResourceRightsStatus,
+  type ResourceType
+} from "@/knowledge/domain/resource";
 import {
   listPendingResourceSubmissions
 } from "@/infrastructure/supabase/resource-submissions";
@@ -39,6 +43,12 @@ export default async function ResourceReviewPage() {
   const t = createTranslator(context.locale);
   const copy = getResourceSubmissionCopy(context.locale);
   const result = await safeQueue(context.userId);
+  const rightsStatuses = Object.fromEntries(
+    RESOURCE_RIGHTS_STATUSES.map((status) => [
+      status,
+      t(`resource.rights.${status}` as TranslationKey)
+    ])
+  ) as Record<ResourceRightsStatus, string>;
 
   return (
     <AppShell
@@ -65,7 +75,8 @@ export default async function ResourceReviewPage() {
           <Badge>{interpolateSubmissionCopy(copy.pendingCount, { count: result.data.length })}</Badge>
         </div>
 
-        <p className="mt-5 text-xs leading-5 text-[var(--text-subtle)]">{copy.privacyNotice}</p>
+        <p className="mt-5 text-xs leading-5 text-[var(--text-subtle)]">{copy.rightsNotice}</p>
+        <p className="mt-2 text-xs leading-5 text-[var(--text-subtle)]">{copy.privacyNotice}</p>
 
         {!result.available ? (
           <div className="mt-6">
@@ -97,6 +108,9 @@ export default async function ResourceReviewPage() {
                 <div className="mt-5 border-t border-[var(--border)] pt-5">
                   <ResourceReviewControl
                     submissionId={submission.id}
+                    initialRightsStatus={submission.rightsStatus}
+                    initialSourceUrl={submission.sourceUrl}
+                    initialOriginalCreator={submission.originalCreator}
                     labels={{
                       decisionNote: copy.decisionNote,
                       decisionNotePlaceholder: copy.decisionNotePlaceholder,
@@ -109,7 +123,17 @@ export default async function ResourceReviewPage() {
                       reviewSaved: copy.reviewSaved,
                       reviewInvalid: copy.reviewInvalid,
                       reviewFailed: copy.reviewFailed,
-                      retry: copy.retry
+                      retry: copy.retry,
+                      rightsTitle: copy.rightsTitle,
+                      rightsDescription: copy.rightsDescription,
+                      rightsStatus: copy.rightsStatus,
+                      sourceUrl: copy.rightsSource,
+                      originalCreator: copy.rightsCreator,
+                      originalCreatorHelp: copy.rightsCreatorHelp,
+                      verificationRequired: copy.rightsVerify,
+                      verificationConfirmed: copy.rightsVerified,
+                      rightsInvalid: copy.rightsInvalid,
+                      rightsStatuses
                     }}
                   />
                 </div>

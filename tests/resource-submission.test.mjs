@@ -27,14 +27,29 @@ function loadResourceDomain() {
   return cjsModule.exports;
 }
 
+function loadRightsDomain(resource) {
+  const cjsModule = { exports: {} };
+  new Function("module", "exports", "require", transpile("../src/knowledge/domain/resource-rights.ts"))(
+    cjsModule,
+    cjsModule.exports,
+    (specifier) => {
+      if (specifier === "./resource") return resource;
+      throw new Error(`unexpected rights runtime dependency: ${specifier}`);
+    }
+  );
+  return cjsModule.exports;
+}
+
 function loadSubmissionDomain() {
   const resource = loadResourceDomain();
+  const rights = loadRightsDomain(resource);
   const cjsModule = { exports: {} };
   new Function("module", "exports", "require", transpile("../src/knowledge/domain/resource-submission.ts"))(
     cjsModule,
     cjsModule.exports,
     (specifier) => {
       if (specifier === "./resource") return resource;
+      if (specifier === "./resource-rights") return rights;
       throw new Error(`unexpected runtime dependency: ${specifier}`);
     }
   );
@@ -82,11 +97,31 @@ test("R1.8 submission input normalizes member-editable metadata only", () => {
   );
 });
 
-test("R1.8 review decisions require notes for reject and needs changes", () => {
-  assert.deepEqual(domain.normalizeResourceReviewInput({ decision: "approve", note: "" }), {
-    decision: "approve",
-    note: null
-  });
+test("R1.10 review contract requires rights verification for approval and notes for negative decisions", () => {
+  assert.deepEqual(
+    domain.normalizeResourceReviewInput({
+      decision: "approve",
+      note: "",
+      rightsStatus: "external",
+      sourceUrl: "https://example.com/original",
+      originalCreator: "Original Author",
+      rightsVerified: true
+    }),
+    {
+      decision: "approve",
+      note: null,
+      rights: {
+        rightsStatus: "external",
+        sourceUrl: "https://example.com/original",
+        originalCreator: "Original Author",
+        rightsVerified: true
+      }
+    }
+  );
+  assert.throws(
+    () => domain.normalizeResourceReviewInput({ decision: "approve", note: "" }),
+    /RIGHTS_STATUS_INVALID/
+  );
   assert.throws(
     () => domain.normalizeResourceReviewInput({ decision: "reject", note: "" }),
     /NOTE_REQUIRED/
@@ -154,9 +189,11 @@ test("moderator review API requires knowledge.review and derives reviewer identi
   );
   assert.match(route, /requireRequestPermission\(request, "knowledge\.review"\)/);
   assert.match(route, /reviewerUserId = authorized\.session\.userId/);
-  assert.match(route, /\["decision", "note"\]/);
+  for (const field of ["decision", "note", "rightsStatus", "sourceUrl", "originalCreator", "rightsVerified"]) {
+    assert.match(route, new RegExp(`"${field}"`));
+  }
   assert.match(route, /normalizeResourceReviewInput\(record\)/);
-  assert.match(route, /reviewResourceSubmission\([\s\S]*reviewerUserId/);
+  assert.match(route, /reviewResourceSubmission\([\s\S]*reviewerUserId[\s\S]*input\.rights/);
   assert.match(route, /isTrustedMutationOrigin\(request\.headers, request\.nextUrl\.origin\)/);
   assert.doesNotMatch(route, /record\.(?:reviewer|reviewerUserId|status|visibility|publishedAt)/);
 });
@@ -174,7 +211,7 @@ test("submission repository isolates owner history from reviewer pending queue",
   assert.match(adapter, /\.is\("deleted_at", null\)/);
   assert.match(adapter, /\.rpc\("create_resource_submission"/);
   assert.match(adapter, /\.rpc\("revise_resource_submission"/);
-  assert.match(adapter, /\.rpc\("review_resource_submission"/);
+  assert.match(adapter, /\.rpc\("review_resource_submission_with_rights"/);
 });
 
 test("R1.8 includes member and moderator UI with permission-specific page boundaries", () => {

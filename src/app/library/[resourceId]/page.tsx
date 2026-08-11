@@ -9,6 +9,7 @@ import { Icon } from "@/core/ui/icon";
 import { CollectionControl } from "@/knowledge/components/collection-control";
 import { FavoriteControl } from "@/knowledge/components/favorite-control";
 import { ReadLaterControl } from "@/knowledge/components/read-later-control";
+import { getResourceRightsCopy } from "@/knowledge/application/resource-rights-copy";
 import type { ResourceType } from "@/knowledge/domain/resource";
 import { RecheckMembershipButton } from "@/app/access/_components/recheck-membership-button";
 import { loadLibraryPageContext } from "../_context";
@@ -40,6 +41,7 @@ export default async function ResourceDetailPage({
   const { resourceId } = await params;
   const context = await loadLibraryPageContext();
   const t = createTranslator(context.locale);
+  const rightsCopy = getResourceRightsCopy(context.locale);
   const resource = await getPublishedLibraryResource(resourceId);
 
   if (!resource) notFound();
@@ -137,6 +139,42 @@ export default async function ResourceDetailPage({
                   <DetailRow label={t("library.detail.category")} value={resource.category.name} />
                 ) : null}
               </dl>
+            </Card>
+
+            <Card className="p-5 md:p-6">
+              <Badge tone="info">{rightsCopy.attributionTitle}</Badge>
+              <p className="mt-4 text-xs leading-5 text-[var(--text-muted)]">
+                {rightsCopy.attributionDescription}
+              </p>
+              <dl className="mt-4 divide-y divide-[var(--border)] text-sm">
+                <DetailRow
+                  label={rightsCopy.creator}
+                  value={resource.originalCreator ?? rightsCopy.creatorUnknown}
+                />
+                <DetailRow
+                  label={rightsCopy.rights}
+                  value={t(`resource.rights.${resource.rightsStatus}` as TranslationKey)}
+                />
+                <DetailRow
+                  label={rightsCopy.lastChecked}
+                  value={formatVerifiedAt(resource.lastVerifiedAt, context.locale)}
+                />
+                <DetailRow
+                  label={rightsCopy.source}
+                  value={resource.sourceUrl ? resource.sourceUrl : rightsCopy.sourceOwned}
+                />
+              </dl>
+              {resource.sourceUrl ? (
+                <a
+                  href={resource.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonClassName({ variant: "secondary", className: "mt-5 w-full" })}
+                >
+                  {rightsCopy.openSource}
+                  <Icon name="arrow" size={15} />
+                </a>
+              ) : null}
             </Card>
 
             <Card className="p-5 md:p-6">
@@ -256,24 +294,6 @@ export default async function ResourceDetailPage({
                 </ButtonLink>
               </Card>
             ) : null}
-
-            {resource.sourceUrl ? (
-              <Card className="p-5 md:p-6">
-                <p className="text-sm font-semibold">{t("library.sourceTitle")}</p>
-                <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
-                  {t("library.sourceDescription")}
-                </p>
-                <a
-                  href={resource.sourceUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={buttonClassName({ variant: "primary", className: "mt-5 w-full" })}
-                >
-                  {t("library.openSource")}
-                  <Icon name="arrow" size={15} />
-                </a>
-              </Card>
-            ) : null}
           </div>
         </div>
       </div>
@@ -285,11 +305,22 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="grid grid-cols-[7rem_1fr] gap-3 py-3 first:pt-0 last:pb-0">
       <dt className="text-[var(--text-subtle)]">{label}</dt>
-      <dd className="text-right font-medium text-[var(--text)]">{value}</dd>
+      <dd className="break-words text-right font-medium text-[var(--text)]">{value}</dd>
     </div>
   );
 }
 
 function readerHref(resourceId: string): Route {
   return `/library/${resourceId}/read` as Route;
+}
+
+function formatVerifiedAt(value: string | null, locale: string): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "short",
+    day: "numeric"
+  }).format(date);
 }

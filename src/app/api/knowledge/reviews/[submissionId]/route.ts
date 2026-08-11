@@ -18,6 +18,15 @@ const responseHeaders = {
   vary: "cookie"
 };
 
+const reviewFields = [
+  "decision",
+  "note",
+  "rightsStatus",
+  "sourceUrl",
+  "originalCreator",
+  "rightsVerified"
+] as const;
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ submissionId: string }> }
@@ -109,7 +118,7 @@ export async function POST(
       );
     }
     const record = body as Record<string, unknown>;
-    if (Object.keys(record).some((key) => !["decision", "note"].includes(key))) {
+    if (Object.keys(record).some((key) => !reviewFields.includes(key as (typeof reviewFields)[number]))) {
       return respond(
         NextResponse.json({ error: "invalid_review" }, { status: 400, headers: responseHeaders }),
         400,
@@ -132,7 +141,8 @@ export async function POST(
       submissionId,
       reviewerUserId,
       input.decision,
-      input.note
+      input.note,
+      input.rights
     );
     return respond(
       NextResponse.json({ submission: { id: submissionId, status } }, { headers: responseHeaders }),
