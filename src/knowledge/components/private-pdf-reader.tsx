@@ -5,11 +5,20 @@ import { Button } from "@/core/ui/button";
 import { Card } from "@/core/ui/card";
 import { ErrorState } from "@/core/ui/error-state";
 import { Skeleton } from "@/core/ui/skeleton";
+import { resumePage } from "@/knowledge/domain/reading-progress";
 
 type PdfAccessResponse = {
   signedUrl: string;
   expiresInSeconds: number;
   pageCount: number;
+};
+
+type ReadingProgressResponse = {
+  resourceId: string;
+  currentPage: number;
+  totalPages: number;
+  progressPercent: number;
+  lastReadAt: string;
 };
 
 type ReaderLabels = {
@@ -25,13 +34,18 @@ type ReaderLabels = {
   errorTitle: string;
   errorDescription: string;
   frameTitle: string;
+  progressSaved: string;
+  progressSaveFailed: string;
+  progressRetry: string;
 };
 
 const MIN_ZOOM = 75;
 const MAX_ZOOM = 200;
 const ZOOM_STEP = 25;
+const PROGRESS_SAVE_DEBOUNCE_MS = 700;
 
 type ZoomMode = number | "page-width";
+type ProgressState = "idle" | "saved" | "error";
 
 function isUsableSignedUrl(value: string): boolean {
   try {
@@ -76,20 +90,61 @@ async function requestPdfAccess(
   return payload as PdfAccessResponse;
 }
 
+async function saveReadingProgress(
+  resourceId: string,
+  currentPage: number,
+  totalPages: number
+): Promise<ReadingProgressResponse> {
+  const response = await fetch(
+    `/api/knowledge/resources/${encodeURIComponent(resourceId)}/reading-progress`,
+    {
+      method: "PUT",
+      credentials: "same-origin",
+      cache: "no-store",
+      keepalive: true,
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ currentPage })
+    }
+  );
+
+  if (!response.ok) throw new Error("READING_PROGRESS_SAVE_FAILED");
+  const payload = (await response.json()) as Partial<ReadingProgressResponse>;
+  if (
+    payload.resourceId !== resourceId ||
+    payload.currentPage !== currentPage ||
+    payload.totalPages !== totalPages ||
+    typeof payload.progressPercent !== "number" ||
+    payload.progressPercent < 0 ||
+    payload.progressPercent > 100 ||
+    typeof payload.lastReadAt !== "string" ||
+    Number.isNaN(Date.parse(payload.lastReadAt))
+  ) {
+    throw new Error("READING_PROGRESS_INVALID_RESPONSE");
+  }
+
+  return payload as ReadingProgressResponse;
+}
+
 export function PrivatePdfReader({
   resourceId,
   totalPages,
+  initialPage,
   labels
 }: {
   resourceId: string;
   totalPages: number;
+  initialPage: number;
   labels: ReaderLabels;
 }) {
   const [access, setAccess] = useState<PdfAccessResponse | null>(null);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(() => resumePage(initialPage, totalPages));
   const [zoom, setZoom] = useState<ZoomMode>("page-width");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [progressState, setProgressState] = useState<ProgressState>("idle");
 
   const loadAccess = useCallback(
     async (background = false) => {
@@ -107,6 +162,15 @@ export function PrivatePdfReader({
     },
     [resourceId, totalPages]
   );
+
+  const persistProgress = useCallback(async () => {
+    try {
+      await saveReadingProgress(resourceId, page, totalPages);
+      setProgressState("saved");
+    } catch {
+      setProgressState("error");
+    }
+  }, [page, resourceId, totalPages]);
 
   useEffect(() => {
     let active = true;
@@ -138,11 +202,24 @@ export function PrivatePdfReader({
     return () => window.clearTimeout(timer);
   }, [access, loadAccess]);
 
+  useEffect(() => {
+    if (!access) return;
+    const timer = window.setTimeout(() => {
+      void persistProgress();
+    }, PROGRESS_SAVE_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [access, persistProgress]);
+
   const frameSrc = useMemo(() => {
     if (!access) return null;
     const zoomValue = zoom === "page-width" ? "page-width" : String(zoom);
     return `${access.signedUrl}#page=${page}&zoom=${zoomValue}`;
   }, [access, page, zoom]);
+
+  function goToPage(nextPage: number) {
+    setPage(resumePage(nextPage, totalPages));
+    setProgressState("idle");
+  }
 
   function zoomOut() {
     setZoom((current) => {
@@ -197,7 +274,7 @@ export function PrivatePdfReader({
           variant="secondary"
           size="sm"
           disabled={page <= 1}
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
+          onClick={() => goToPage(page - 1)}
         >
           {labels.previous}
         </Button>
@@ -206,7 +283,7 @@ export function PrivatePdfReader({
           variant="secondary"
           size="sm"
           disabled={page >= totalPages}
-          onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+          onClick={() => goToPage(page + 1)}
         >
           {labels.next}
         </Button>
@@ -216,6 +293,20 @@ export function PrivatePdfReader({
             .replace("{page}", String(page))
             .replace("{total}", String(totalPages))}
         </span>
+
+        {progressState === "saved" ? (
+          <span className="text-xs text-[var(--text-subtle)]" aria-live="polite">
+            {labels.progressSaved}
+          </span>
+        ) : null}
+        {progressState === "error" ? (
+          <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]" aria-live="polite">
+            <span>{labels.progressSaveFailed}</span>
+            <Button type="button" variant="ghost" size="sm" onClick={() => void persistProgress()}>
+              {labels.progressRetry}
+            </Button>
+          </div>
+        ) : null}
 
         <div className="ml-auto flex flex-wrap gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={zoomOut} disabled={zoom === MIN_ZOOM}>
