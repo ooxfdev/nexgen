@@ -7,6 +7,7 @@ import {
   updateReadLaterStatus,
   type ReadLaterRow
 } from "@/infrastructure/supabase/read-later";
+import { recordKnowledgeActivityEvent } from "@/infrastructure/supabase/knowledge-analytics";
 import {
   advanceReadLaterStatusFromProgress,
   initialReadLaterStatus,
@@ -59,6 +60,20 @@ export async function saveUserReadLater(input: {
     resourceId: input.resourceId,
     status: initialReadLaterStatus(input.progressPercent)
   });
+  try {
+    await recordKnowledgeActivityEvent({
+      eventType: "knowledge.resource.saved",
+      userId: input.userId,
+      resourceId: input.resourceId,
+      saveKind: "read_later"
+    });
+  } catch (error) {
+    log("warn", "knowledge.read_later_analytics_failed", {
+      error,
+      userId: input.userId,
+      resourceId: input.resourceId
+    });
+  }
   return mapState(row);
 }
 
