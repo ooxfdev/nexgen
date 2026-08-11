@@ -1,3 +1,4 @@
+import { log } from "@/core/observability/logger";
 import {
   readReadingProgress,
   upsertReadingProgress
@@ -14,17 +15,26 @@ export async function getUserReadingProgress(
   resourceId: string,
   totalPages: number
 ): Promise<ReadingProgress | null> {
-  const stored = await readReadingProgress(userId, resourceId);
-  if (!stored) return null;
+  try {
+    const stored = await readReadingProgress(userId, resourceId);
+    if (!stored) return null;
 
-  const currentPage = resumePage(stored.currentPage, totalPages);
-  return {
-    resourceId,
-    currentPage,
-    totalPages,
-    progressPercent: readingProgressPercent(currentPage, totalPages),
-    lastReadAt: stored.lastReadAt
-  };
+    const currentPage = resumePage(stored.currentPage, totalPages);
+    return {
+      resourceId,
+      currentPage,
+      totalPages,
+      progressPercent: readingProgressPercent(currentPage, totalPages),
+      lastReadAt: stored.lastReadAt
+    };
+  } catch (error) {
+    log("error", "knowledge.reading_progress_read_failed", {
+      error,
+      userId,
+      resourceId
+    });
+    return null;
+  }
 }
 
 export async function saveUserReadingProgress(input: {
