@@ -219,5 +219,5 @@ test("R1.11 has a fresh-database analytics proof and stays inside Release 1 scop
   assert.match(proof, /grouped broken-link queue mismatch/);
   assert.match(docs, /R1 exit criteria/i);
   assert.match(docs, /R2/i);
-  assert.match(docs, /not promoted to main/i);
+  assert.match(docs, /not promoted to `?main`?/i);
 });
