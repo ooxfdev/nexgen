@@ -90,6 +90,11 @@ jobs:
           PGPASSWORD: postgres
         run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/read-later-verify.sql
 
+      - name: Verify Favorites privacy boundary
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/favorites-verify.sql
+
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup || true

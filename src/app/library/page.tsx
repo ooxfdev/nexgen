@@ -9,6 +9,10 @@ import { ErrorState } from "@/core/ui/error-state";
 import { Icon } from "@/core/ui/icon";
 import { Input } from "@/core/ui/input";
 import {
+  favoriteResourceIdSet,
+  filterResourcesByFavorites
+} from "@/knowledge/application/favorite-query";
+import {
   filterAndSortLibrary,
   getLibraryFacets,
   normalizeLibraryFilters,
@@ -17,8 +21,7 @@ import {
 import {
   filterResourcesByReadLater,
   normalizeReadLaterLibraryFilters,
-  readLaterStateMap,
-  type ReadLaterLibraryFilters
+  readLaterStateMap
 } from "@/knowledge/application/read-later-query";
 import {
   READ_LATER_STATUSES,
@@ -32,11 +35,13 @@ import { ResourceCard } from "@/knowledge/components/resource-card";
 import { RecheckMembershipButton } from "@/app/access/_components/recheck-membership-button";
 import { loadLibraryPageContext } from "./_context";
 import { listPublishedLibraryResources } from "./_data";
+import { loadUserFavoriteStates } from "./_favorites-data";
 import { loadUserReadLaterStates } from "./_read-later-data";
 
 export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | string[] | undefined>;
+type PersonalLibraryView = "all" | "saved" | "favorites";
 
 const resourceTypeKeys: Record<ResourceType, TranslationKey> = {
   book: "resource.type.book",
@@ -65,20 +70,22 @@ export default async function LibraryPage({
   const params = await searchParams;
   const context = await loadLibraryPageContext();
   const t = createTranslator(context.locale);
-  const [resources, readLater] = await Promise.all([
+  const [resources, readLater, favorites] = await Promise.all([
     listPublishedLibraryResources(),
-    loadUserReadLaterStates(context.userId)
+    loadUserReadLaterStates(context.userId),
+    loadUserFavoriteStates(context.userId)
   ]);
   const filters = normalizeLibraryFilters(params);
   const readLaterFilters = normalizeReadLaterLibraryFilters(params);
+  const personalView = normalizePersonalLibraryView(params, readLaterFilters.view);
   const resourceFiltered = filterAndSortLibrary(resources, filters);
-  const filtered = filterResourcesByReadLater(
-    resourceFiltered,
-    readLater.data,
-    readLaterFilters
-  );
+  const filtered =
+    personalView === "favorites"
+      ? filterResourcesByFavorites(resourceFiltered, favorites.data, true)
+      : filterResourcesByReadLater(resourceFiltered, readLater.data, readLaterFilters);
   const facets = getLibraryFacets(resources);
   const readLaterByResource = readLaterStateMap(readLater.data);
+  const favoriteResourceIds = favoriteResourceIdSet(favorites.data);
   const pristineMetadataFilters =
     !filters.query && !filters.type && !filters.category && !filters.tag;
 
@@ -102,10 +109,15 @@ export default async function LibraryPage({
           </div>
 
           <form action="/library" method="get" className="flex w-full gap-2 xl:max-w-lg">
-            {readLaterFilters.view === "saved" ? (
-              <Input type="hidden" name="view" value="saved" className="hidden" />
+            {personalView !== "all" ? (
+              <Input
+                type="hidden"
+                name="view"
+                value={personalView}
+                className="hidden"
+              />
             ) : null}
-            {readLaterFilters.status ? (
+            {personalView === "saved" && readLaterFilters.status ? (
               <Input
                 type="hidden"
                 name="readStatus"
@@ -134,28 +146,46 @@ export default async function LibraryPage({
         <div className="mt-7 space-y-5 border-y border-[var(--border)] py-5">
           <FilterRow label={t("library.viewFilter")}>
             <FilterLink
-              href={libraryHref(filters, {}, readLaterFilters, { view: "all", status: undefined })}
-              active={readLaterFilters.view === "all"}
+              href={libraryHref(filters, {}, personalView, readLaterFilters.status, {
+                view: "all",
+                status: undefined
+              })}
+              active={personalView === "all"}
               label={t("library.viewAll")}
             />
             <FilterLink
-              href={libraryHref(filters, {}, readLaterFilters, { view: "saved", status: undefined })}
-              active={readLaterFilters.view === "saved" && !readLaterFilters.status}
+              href={libraryHref(filters, {}, personalView, readLaterFilters.status, {
+                view: "saved",
+                status: undefined
+              })}
+              active={personalView === "saved" && !readLaterFilters.status}
               label={t("readLater.label")}
+            />
+            <FilterLink
+              href={libraryHref(filters, {}, personalView, readLaterFilters.status, {
+                view: "favorites",
+                status: undefined
+              })}
+              active={personalView === "favorites"}
+              label={t("favorite.label")}
             />
           </FilterRow>
 
-          {readLaterFilters.view === "saved" ? (
+          {personalView === "saved" ? (
             <FilterRow label={t("readLater.statusFilter")}>
               <FilterLink
-                href={libraryHref(filters, {}, readLaterFilters, { status: undefined })}
+                href={libraryHref(filters, {}, personalView, readLaterFilters.status, {
+                  status: undefined
+                })}
                 active={!readLaterFilters.status}
                 label={t("readLater.active")}
               />
               {READ_LATER_STATUSES.map((status) => (
                 <FilterLink
                   key={status}
-                  href={libraryHref(filters, {}, readLaterFilters, { status })}
+                  href={libraryHref(filters, {}, personalView, readLaterFilters.status, {
+                    status
+                  })}
                   active={readLaterFilters.status === status}
                   label={t(readLaterStatusKeys[status])}
                 />
@@ -165,14 +195,24 @@ export default async function LibraryPage({
 
           <FilterRow label={t("library.typeFilter")}>
             <FilterLink
-              href={libraryHref(filters, { type: undefined }, readLaterFilters)}
+              href={libraryHref(
+                filters,
+                { type: undefined },
+                personalView,
+                readLaterFilters.status
+              )}
               active={!filters.type}
               label={t("library.allTypes")}
             />
             {RESOURCE_TYPES.map((type) => (
               <FilterLink
                 key={type}
-                href={libraryHref(filters, { type }, readLaterFilters)}
+                href={libraryHref(
+                  filters,
+                  { type },
+                  personalView,
+                  readLaterFilters.status
+                )}
                 active={filters.type === type}
                 label={t(resourceTypeKeys[type])}
               />
@@ -182,14 +222,24 @@ export default async function LibraryPage({
           {facets.categories.length > 0 ? (
             <FilterRow label={t("library.categoryFilter")}>
               <FilterLink
-                href={libraryHref(filters, { category: undefined }, readLaterFilters)}
+                href={libraryHref(
+                  filters,
+                  { category: undefined },
+                  personalView,
+                  readLaterFilters.status
+                )}
                 active={!filters.category}
                 label={t("library.allCategories")}
               />
               {facets.categories.map((category) => (
                 <FilterLink
                   key={category.slug}
-                  href={libraryHref(filters, { category: category.slug }, readLaterFilters)}
+                  href={libraryHref(
+                    filters,
+                    { category: category.slug },
+                    personalView,
+                    readLaterFilters.status
+                  )}
                   active={filters.category === category.slug}
                   label={category.name}
                 />
@@ -200,14 +250,24 @@ export default async function LibraryPage({
           {facets.tags.length > 0 ? (
             <FilterRow label={t("library.tagFilter")}>
               <FilterLink
-                href={libraryHref(filters, { tag: undefined }, readLaterFilters)}
+                href={libraryHref(
+                  filters,
+                  { tag: undefined },
+                  personalView,
+                  readLaterFilters.status
+                )}
                 active={!filters.tag}
                 label={t("library.allTags")}
               />
               {facets.tags.slice(0, 12).map((tag) => (
                 <FilterLink
                   key={tag.slug}
-                  href={libraryHref(filters, { tag: tag.slug }, readLaterFilters)}
+                  href={libraryHref(
+                    filters,
+                    { tag: tag.slug },
+                    personalView,
+                    readLaterFilters.status
+                  )}
                   active={filters.tag === tag.slug}
                   label={tag.name}
                 />
@@ -227,7 +287,12 @@ export default async function LibraryPage({
             {(["newest", "title", "verified"] as const).map((sort) => (
               <FilterLink
                 key={sort}
-                href={libraryHref(filters, { sort }, readLaterFilters)}
+                href={libraryHref(
+                  filters,
+                  { sort },
+                  personalView,
+                  readLaterFilters.status
+                )}
                 active={filters.sort === sort}
                 label={t(`library.sort.${sort}` as TranslationKey)}
               />
@@ -243,7 +308,7 @@ export default async function LibraryPage({
               description={t("library.emptyDescription")}
             />
           </div>
-        ) : readLaterFilters.view === "saved" && !readLater.available ? (
+        ) : personalView === "saved" && !readLater.available ? (
           <div className="mt-6">
             <ErrorState
               title={t("readLater.errorTitle")}
@@ -255,8 +320,20 @@ export default async function LibraryPage({
               }
             />
           </div>
+        ) : personalView === "favorites" && !favorites.available ? (
+          <div className="mt-6">
+            <ErrorState
+              title={t("favorite.errorTitle")}
+              description={t("favorite.errorDescription")}
+              action={
+                <ButtonLink href="/library" variant="secondary">
+                  {t("library.viewAll")}
+                </ButtonLink>
+              }
+            />
+          </div>
         ) : filtered.length === 0 &&
-          readLaterFilters.view === "saved" &&
+          personalView === "saved" &&
           pristineMetadataFilters &&
           !readLaterFilters.status ? (
           <div className="mt-6">
@@ -267,6 +344,21 @@ export default async function LibraryPage({
               action={
                 <ButtonLink href="/library" variant="secondary">
                   {t("readLater.browse")}
+                </ButtonLink>
+              }
+            />
+          </div>
+        ) : filtered.length === 0 &&
+          personalView === "favorites" &&
+          pristineMetadataFilters ? (
+          <div className="mt-6">
+            <EmptyState
+              icon={<Icon name="book" />}
+              title={t("favorite.emptyTitle")}
+              description={t("favorite.emptyDescription")}
+              action={
+                <ButtonLink href="/library" variant="secondary">
+                  {t("favorite.browse")}
                 </ButtonLink>
               }
             />
@@ -282,7 +374,8 @@ export default async function LibraryPage({
                   href={libraryHref(
                     { sort: filters.sort },
                     {},
-                    readLaterFilters,
+                    personalView,
+                    readLaterFilters.status,
                     { status: undefined }
                   )}
                   variant="secondary"
@@ -307,6 +400,11 @@ export default async function LibraryPage({
                       ? t("readLater.cardStatus", {
                           status: t(readLaterStatusKeys[readLaterState.status])
                         })
+                      : undefined
+                  }
+                  favoriteLabel={
+                    favoriteResourceIds.has(resource.id)
+                      ? t("favorite.cardLabel")
                       : undefined
                   }
                 />
@@ -354,24 +452,37 @@ function FilterLink({
   );
 }
 
+function normalizePersonalLibraryView(
+  params: SearchParams,
+  readLaterView: "all" | "saved"
+): PersonalLibraryView {
+  return first(params.view) === "favorites" ? "favorites" : readLaterView;
+}
+
 function libraryHref(
   filters: LibraryFilters,
   patch: Partial<LibraryFilters>,
-  readLaterFilters: ReadLaterLibraryFilters,
-  readLaterPatch: Partial<ReadLaterLibraryFilters> = {}
+  view: PersonalLibraryView,
+  readLaterStatus: ReadLaterStatus | undefined,
+  viewPatch: { view?: PersonalLibraryView; status?: ReadLaterStatus } = {}
 ): Route {
   const next = { ...filters, ...patch };
-  const nextReadLater = { ...readLaterFilters, ...readLaterPatch };
+  const nextView = viewPatch.view ?? view;
+  const nextStatus = Object.prototype.hasOwnProperty.call(viewPatch, "status")
+    ? viewPatch.status
+    : readLaterStatus;
   const query = new URLSearchParams();
   if (next.query) query.set("q", next.query);
   if (next.type) query.set("type", next.type);
   if (next.category) query.set("category", next.category);
   if (next.tag) query.set("tag", next.tag);
   if (next.sort !== "newest") query.set("sort", next.sort);
-  if (nextReadLater.view === "saved") query.set("view", "saved");
-  if (nextReadLater.view === "saved" && nextReadLater.status) {
-    query.set("readStatus", nextReadLater.status);
-  }
+  if (nextView !== "all") query.set("view", nextView);
+  if (nextView === "saved" && nextStatus) query.set("readStatus", nextStatus);
   const value = query.toString();
   return (value ? `/library?${value}` : "/library") as Route;
+}
+
+function first(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
 }
