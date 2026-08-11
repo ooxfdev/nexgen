@@ -92,7 +92,6 @@ export default async function ResourceReviewPage() {
                 ) : null}
                 <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-[var(--text-subtle)]">
                   <span>{copy.submittedBy}</span>
-                  <span>{submission.createdByUserId}</span>
                   <a href={submission.sourceUrl} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline-offset-4 hover:underline">{copy.openSource}</a>
                 </div>
                 <div className="mt-5 border-t border-[var(--border)] pt-5">
