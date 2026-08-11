@@ -133,10 +133,11 @@ test("Favorites persistence and application reads remain user-scoped and failure
   );
 
   assert.match(adapter, /\.eq\("user_id", userId\)/);
+  assert.match(adapter, /\.eq\("resource_id", resourceId\)/);
+  assert.match(adapter, /user_id: input\.userId/);
+  assert.match(adapter, /resource_id: input\.resourceId/);
   assert.match(adapter, /onConflict: "user_id,resource_id"/);
   assert.match(adapter, /ignoreDuplicates: true/);
-  assert.match(adapter, /\.eq\("user_id", input\.userId\)/);
-  assert.match(adapter, /\.eq\("resource_id", input\.resourceId\)/);
   assert.match(composition, /knowledge\.favorite_read_failed/);
   assert.match(composition, /knowledge\.favorite_list_failed/);
   assert.match(composition, /return \{ data: null, available: false \}/);
