@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import { notFound } from "next/navigation";
 import { createTranslator, type TranslationKey } from "@/core/i18n";
 import { AppShell } from "@/core/ui/app-shell";
@@ -118,6 +119,24 @@ export default async function ResourceDetailPage({
               </dl>
             </Card>
 
+            {resource.privatePdfPageCount ? (
+              <Card className="border-[color-mix(in_srgb,var(--accent)_22%,transparent)] p-5 md:p-6">
+                <Badge tone="info">{t("reader.privateAccess")}</Badge>
+                <p className="mt-4 text-sm font-semibold">{t("reader.availableTitle")}</p>
+                <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
+                  {t("reader.availableDescription", { pages: resource.privatePdfPageCount })}
+                </p>
+                <ButtonLink
+                  href={readerHref(resource.id)}
+                  variant="primary"
+                  className="mt-5 w-full"
+                >
+                  {t("reader.open")}
+                  <Icon name="arrow" size={15} />
+                </ButtonLink>
+              </Card>
+            ) : null}
+
             {resource.sourceUrl ? (
               <Card className="p-5 md:p-6">
                 <p className="text-sm font-semibold">{t("library.sourceTitle")}</p>
@@ -149,4 +168,8 @@ function DetailRow({ label, value }: { label: string; value: string }) {
       <dd className="text-right font-medium text-[var(--text)]">{value}</dd>
     </div>
   );
+}
+
+function readerHref(resourceId: string): Route {
+  return `/library/${resourceId}/read` as Route;
 }

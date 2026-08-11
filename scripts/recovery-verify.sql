@@ -3,6 +3,7 @@
 DO $$
 DECLARE
   actual integer;
+  bucket_public boolean;
 BEGIN
   SELECT count(*) INTO actual FROM public.roles;
   IF actual <> 4 THEN
@@ -77,10 +78,17 @@ BEGIN
   END IF;
 
   SELECT count(*) INTO actual FROM storage.buckets;
-  IF actual <> 0 THEN
-    RAISE EXCEPTION 'recovery verification failed: expected zero R0 storage buckets, got %', actual;
+  IF actual <> 1 THEN
+    RAISE EXCEPTION 'recovery verification failed: expected one R1 storage bucket, got %', actual;
+  END IF;
+
+  SELECT public INTO bucket_public
+  FROM storage.buckets
+  WHERE id = 'knowledge-private';
+  IF bucket_public IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'recovery verification failed: knowledge-private bucket must be private';
   END IF;
 END
 $$;
 
-SELECT 'R0.13 recovery database verification: PASS' AS result;
+SELECT 'Nexgen recovery database verification: PASS' AS result;
