@@ -17,37 +17,6 @@ alter table public.resources
     )
   );
 
--- Preserve the legacy R1.8 signature for rolling compatibility, but do not let
--- it approve resources without the R1.10 rights verification contract.
-create or replace function public.review_resource_submission(
-  p_resource_id uuid,
-  p_reviewer_user_id uuid,
-  p_decision text,
-  p_note text default null
-)
-returns public.resource_status
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  if p_decision = 'approve' then
-    raise exception 'resource_review_rights_required';
-  end if;
-
-  return public.review_resource_submission_with_rights(
-    p_resource_id,
-    p_reviewer_user_id,
-    p_decision,
-    p_note,
-    null,
-    null,
-    null,
-    false
-  );
-end;
-$$;
-
 create or replace function public.review_resource_submission_with_rights(
   p_resource_id uuid,
   p_reviewer_user_id uuid,
@@ -164,6 +133,37 @@ begin
   where id = p_resource_id;
 
   return v_after;
+end;
+$$;
+
+-- Preserve the legacy R1.8 signature for rolling compatibility, but do not let
+-- it approve resources without the R1.10 rights verification contract.
+create or replace function public.review_resource_submission(
+  p_resource_id uuid,
+  p_reviewer_user_id uuid,
+  p_decision text,
+  p_note text default null
+)
+returns public.resource_status
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_decision = 'approve' then
+    raise exception 'resource_review_rights_required';
+  end if;
+
+  return public.review_resource_submission_with_rights(
+    p_resource_id,
+    p_reviewer_user_id,
+    p_decision,
+    p_note,
+    null,
+    null,
+    null,
+    false
+  );
 end;
 $$;
 
