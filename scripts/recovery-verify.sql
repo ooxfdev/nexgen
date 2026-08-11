@@ -128,6 +128,38 @@ BEGIN
     RAISE EXCEPTION 'recovery verification failed: browser Read Later RLS policy detected';
   END IF;
 
+  SELECT count(*) INTO actual
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public'
+    AND c.relname = 'resource_favorites'
+    AND c.relrowsecurity;
+  IF actual <> 1 THEN
+    RAISE EXCEPTION 'recovery verification failed: Favorites RLS is not enabled';
+  END IF;
+
+  SELECT count(*) INTO actual
+  FROM information_schema.role_table_grants
+  WHERE grantee IN ('anon', 'authenticated')
+    AND table_schema = 'public'
+    AND table_name = 'resource_favorites';
+  IF actual <> 0 THEN
+    RAISE EXCEPTION 'recovery verification failed: browser roles retained % grants on Favorites', actual;
+  END IF;
+
+  SELECT count(*) INTO actual
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'resource_favorites'
+    AND (
+      'anon'::name = ANY(roles)
+      OR 'authenticated'::name = ANY(roles)
+      OR 'public'::name = ANY(roles)
+    );
+  IF actual <> 0 THEN
+    RAISE EXCEPTION 'recovery verification failed: browser Favorites RLS policy detected';
+  END IF;
+
   SELECT count(*) INTO actual FROM storage.buckets;
   IF actual <> 1 THEN
     RAISE EXCEPTION 'recovery verification failed: expected one R1 storage bucket, got %', actual;
