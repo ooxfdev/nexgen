@@ -64,7 +64,16 @@ const en = {
   reviewSaved: "Review decision saved.",
   reviewInvalid: "Add a review note for Reject or Needs changes.",
   reviewFailed: "The review decision was not saved.",
-  rightsNotice: "Member submissions are treated as external references until a later rights-verification workflow changes that status.",
+  rightsTitle: "Rights & attribution",
+  rightsDescription: "Confirm the source and rights basis before publication. Nexgen records the verification time when you approve.",
+  rightsStatus: "Rights status",
+  rightsSource: "Verified source URL",
+  rightsCreator: "Original creator",
+  rightsCreatorHelp: "Keep this blank only when the original creator is genuinely unknown.",
+  rightsVerify: "Confirm rights metadata checked",
+  rightsVerified: "Rights metadata checked",
+  rightsInvalid: "Choose the rights status, provide the required source URL, and confirm verification before approving.",
+  rightsNotice: "Publication is blocked until a reviewer confirms the rights status, source URL where required, and verification check.",
   privacyNotice: "Pending, rejected, and needs-changes submissions are reviewer-only and never enter the published Library read model."
 } as const;
 
