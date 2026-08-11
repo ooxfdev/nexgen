@@ -14,6 +14,7 @@ import {
   interpolateSubmissionCopy
 } from "@/knowledge/application/resource-submission-copy";
 import { getKnowledgeAnalyticsCopy } from "@/knowledge/application/knowledge-analytics-copy";
+import { getKnowledgeManagementCopy } from "@/knowledge/application/knowledge-management-copy";
 import {
   RESOURCE_RIGHTS_STATUSES,
   type ResourceRightsStatus,
@@ -44,6 +45,7 @@ export default async function ResourceReviewPage() {
   const t = createTranslator(context.locale);
   const copy = getResourceSubmissionCopy(context.locale);
   const analyticsCopy = getKnowledgeAnalyticsCopy(context.locale);
+  const managementCopy = getKnowledgeManagementCopy(context.locale);
   const result = await safeQueue(context.userId);
   const rightsStatuses = Object.fromEntries(
     RESOURCE_RIGHTS_STATUSES.map((status) => [
@@ -68,6 +70,9 @@ export default async function ResourceReviewPage() {
           <ButtonLink href="/library" variant="secondary" size="sm">{copy.backLibrary}</ButtonLink>
           <ButtonLink href="/library/review/analytics" variant="secondary" size="sm">
             {analyticsCopy.nav}
+          </ButtonLink>
+          <ButtonLink href="/library/review/manage" variant="secondary" size="sm">
+            {managementCopy.nav}
           </ButtonLink>
         </div>
 
