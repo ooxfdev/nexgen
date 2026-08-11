@@ -126,20 +126,32 @@ export async function PATCH(
           );
     }
     if (error instanceof Error && error.message.includes("RESOURCE_MANAGEMENT_UPDATE_FAILED")) {
-      const notPublished = error.message.includes("resource_management_not_published");
-      const invalidCategory = error.message.includes("resource_management_category_invalid") || error.message.includes("resource_category_not_active");
-      if (notPublished) {
+      if (error.message.includes("resource_management_not_published")) {
         return respond(
           NextResponse.json({ error: "not_found" }, { status: 404, headers: responseHeaders }),
           404,
           { actorUserId, resourceId, outcome: "not_published" }
         );
       }
-      if (invalidCategory) {
+      const validationErrors = [
+        "resource_management_category_invalid",
+        "resource_category_not_active",
+        "resource_management_private_pdf_conflict",
+        "resource_management_rights_verification_required",
+        "resource_management_source_url_required",
+        "resource_management_source_url_invalid",
+        "resource_management_cover_url_invalid",
+        "resource_management_tag_invalid",
+        "resource_management_visibility_invalid",
+        "resource_management_title_invalid",
+        "resource_management_description_invalid",
+        "resource_management_language_invalid"
+      ];
+      if (validationErrors.some((code) => error.message.includes(code))) {
         return respond(
           NextResponse.json({ error: "invalid_resource" }, { status: 400, headers: responseHeaders }),
           400,
-          { actorUserId, resourceId, outcome: "invalid_category" }
+          { actorUserId, resourceId, outcome: "catalog_invariant_rejected" }
         );
       }
     }
