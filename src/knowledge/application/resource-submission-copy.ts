@@ -70,8 +70,11 @@ const en = {
 
 export type ResourceSubmissionCopy = typeof en;
 
-export function getResourceSubmissionCopy(_locale: Locale): ResourceSubmissionCopy {
-  return en;
+export function getResourceSubmissionCopy(locale: Locale): ResourceSubmissionCopy {
+  switch (locale) {
+    case "en":
+      return en;
+  }
 }
 
 export function interpolateSubmissionCopy(
