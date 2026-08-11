@@ -13,6 +13,7 @@ import {
 } from "@/identity/services/authorization";
 import { getReadablePrivatePdf } from "@/app/library/_private-pdf-data";
 import { saveUserReadingProgress } from "@/app/library/_reading-progress-data";
+import { synchronizeReadLaterFromProgress } from "@/app/library/_read-later-data";
 
 const responseHeaders = {
   "cache-control": "private, no-store, max-age=0",
@@ -147,6 +148,12 @@ export async function PUT(
       resourceId: pdf.resourceId,
       currentPage,
       totalPages: pdf.pageCount
+    });
+
+    await synchronizeReadLaterFromProgress({
+      userId,
+      resourceId: pdf.resourceId,
+      progressPercent: progress.progressPercent
     });
 
     return respond(
