@@ -3,13 +3,14 @@
 import { FormEvent, useState } from "react";
 import { Button } from "@/core/ui/button";
 import { Input } from "@/core/ui/input";
-import { Toast } from "@/core/ui/toast";
+import { useToast } from "@/core/ui/toast";
 import type { KnowledgeManagementCopy } from "@/knowledge/application/knowledge-management-copy";
 import type { ManagedCategory, ManagedResource, ManagedTag } from "@/knowledge/domain/knowledge-management";
 import type { ResourceRightsStatus, ResourceType, ResourceVisibility } from "@/knowledge/domain/resource";
 
 export function CategoryCreateControl({ copy }: { copy: KnowledgeManagementCopy }) {
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
+  const { toast } = useToast();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setState("saving");
@@ -20,7 +21,7 @@ export function CategoryCreateControl({ copy }: { copy: KnowledgeManagementCopy 
       body: JSON.stringify({ slug: form.get("slug"), name: form.get("name"), description: form.get("description") })
     }).catch(() => null);
     if (!response?.ok) return setState("failed");
-    setState("saved");
+    toast({ title: copy.saved, tone: "success" });
     window.location.reload();
   }
   return (
@@ -30,15 +31,15 @@ export function CategoryCreateControl({ copy }: { copy: KnowledgeManagementCopy 
       <Input name="description" aria-label={copy.categoryDescription} placeholder={copy.categoryDescription} />
       <div className="md:col-span-3 flex items-center gap-3">
         <Button type="submit" disabled={state === "saving"}>{state === "saving" ? copy.saving : copy.createCategory}</Button>
-        {state === "saved" ? <Toast tone="success">{copy.saved}</Toast> : null}
-        {state === "failed" ? <Toast tone="danger">{copy.failed}</Toast> : null}
+        {state === "failed" ? <p className="text-sm text-[var(--danger)]">{copy.failed}</p> : null}
       </div>
     </form>
   );
 }
 
 export function CategoryEditControl({ category, copy }: { category: ManagedCategory; copy: KnowledgeManagementCopy }) {
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
+  const { toast } = useToast();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setState("saving");
@@ -48,7 +49,9 @@ export function CategoryEditControl({ category, copy }: { category: ManagedCateg
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ slug: form.get("slug"), name: form.get("name"), description: form.get("description") })
     }).catch(() => null);
-    setState(response?.ok ? "saved" : "failed");
+    if (!response?.ok) return setState("failed");
+    setState("idle");
+    toast({ title: copy.saved, tone: "success" });
   }
   return (
     <form onSubmit={submit} className="grid gap-3 md:grid-cols-3">
@@ -57,8 +60,7 @@ export function CategoryEditControl({ category, copy }: { category: ManagedCateg
       <Input name="description" defaultValue={category.description ?? ""} aria-label={copy.categoryDescription} />
       <div className="md:col-span-3 flex items-center gap-3">
         <Button type="submit" size="sm" disabled={state === "saving"}>{state === "saving" ? copy.saving : copy.save}</Button>
-        {state === "saved" ? <Toast tone="success">{copy.saved}</Toast> : null}
-        {state === "failed" ? <Toast tone="danger">{copy.failed}</Toast> : null}
+        {state === "failed" ? <p className="text-sm text-[var(--danger)]">{copy.failed}</p> : null}
       </div>
     </form>
   );
@@ -81,7 +83,8 @@ export function ResourceEditControl({
   rightsLabels: Record<ResourceRightsStatus, string>;
   visibilityLabels: Record<ResourceVisibility, string>;
 }) {
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
+  const { toast } = useToast();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setState("saving");
@@ -107,7 +110,9 @@ export function ResourceEditControl({
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body)
     }).catch(() => null);
-    setState(response?.ok ? "saved" : "failed");
+    if (!response?.ok) return setState("failed");
+    setState("idle");
+    toast({ title: copy.saved, tone: "success" });
   }
   return (
     <form onSubmit={submit} className="grid gap-3 md:grid-cols-2">
@@ -126,8 +131,7 @@ export function ResourceEditControl({
       <label className="text-sm md:col-span-2">{copy.tags}<select name="tagIds" multiple defaultValue={resource.tagIds} className="mt-1 min-h-28 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2">{tags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}</select><span className="mt-1 block text-xs text-[var(--text-subtle)]">{copy.tagsHelp}</span></label>
       <div className="md:col-span-2 flex items-center gap-3">
         <Button type="submit" disabled={state === "saving"}>{state === "saving" ? copy.saving : copy.save}</Button>
-        {state === "saved" ? <Toast tone="success">{copy.saved}</Toast> : null}
-        {state === "failed" ? <Toast tone="danger">{copy.failed}</Toast> : null}
+        {state === "failed" ? <p className="text-sm text-[var(--danger)]">{copy.failed}</p> : null}
       </div>
     </form>
   );
