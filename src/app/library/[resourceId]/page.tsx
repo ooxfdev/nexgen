@@ -6,11 +6,13 @@ import { Badge } from "@/core/ui/badge";
 import { ButtonLink, buttonClassName } from "@/core/ui/button";
 import { Card } from "@/core/ui/card";
 import { Icon } from "@/core/ui/icon";
+import { FavoriteControl } from "@/knowledge/components/favorite-control";
 import { ReadLaterControl } from "@/knowledge/components/read-later-control";
 import type { ResourceType } from "@/knowledge/domain/resource";
 import { RecheckMembershipButton } from "@/app/access/_components/recheck-membership-button";
 import { loadLibraryPageContext } from "../_context";
 import { getPublishedLibraryResource } from "../_data";
+import { loadUserFavoriteState } from "../_favorites-data";
 import { loadUserReadLaterState } from "../_read-later-data";
 import { getUserReadingProgress } from "../_reading-progress-data";
 
@@ -40,7 +42,7 @@ export default async function ResourceDetailPage({
 
   if (!resource) notFound();
 
-  const [progress, readLater] = await Promise.all([
+  const [progress, readLater, favorite] = await Promise.all([
     resource.privatePdfPageCount
       ? getUserReadingProgress(
           context.userId,
@@ -48,7 +50,8 @@ export default async function ResourceDetailPage({
           resource.privatePdfPageCount
         )
       : Promise.resolve(null),
-    loadUserReadLaterState(context.userId, resource.id)
+    loadUserReadLaterState(context.userId, resource.id),
+    loadUserFavoriteState(context.userId, resource.id)
   ]);
 
   return (
@@ -131,6 +134,31 @@ export default async function ResourceDetailPage({
                   <DetailRow label={t("library.detail.category")} value={resource.category.name} />
                 ) : null}
               </dl>
+            </Card>
+
+            <Card className="p-5 md:p-6">
+              <Badge tone="info">{t("favorite.label")}</Badge>
+              <p className="mt-4 text-sm font-semibold">{t("favorite.title")}</p>
+              <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
+                {t("favorite.description")}
+              </p>
+              <div className="mt-5">
+                <FavoriteControl
+                  resourceId={resource.id}
+                  initialFavorited={favorite.data !== null}
+                  initialAvailable={favorite.available}
+                  labels={{
+                    add: t("favorite.add"),
+                    adding: t("favorite.adding"),
+                    remove: t("favorite.remove"),
+                    removing: t("favorite.removing"),
+                    saved: t("favorite.saved"),
+                    unavailable: t("favorite.unavailable"),
+                    mutationFailed: t("favorite.mutationFailed"),
+                    retry: t("favorite.retry")
+                  }}
+                />
+              </div>
             </Card>
 
             <Card className="p-5 md:p-6">
