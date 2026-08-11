@@ -105,7 +105,11 @@ export default async function LibraryManagePage() {
               </div>
               {result.resources.length === 0 ? (
                 <div className="mt-5">
-                  <EmptyState icon={<Icon name="book" />} title={copy.resourcesEmpty} />
+                  <EmptyState
+                    icon={<Icon name="book" />}
+                    title={copy.resourcesEmpty}
+                    description={copy.resourcesEmptyDescription}
+                  />
                 </div>
               ) : (
                 <div className="mt-5 space-y-5">
