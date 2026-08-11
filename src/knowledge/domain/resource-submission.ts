@@ -3,6 +3,11 @@ import {
   type ResourceStatus,
   type ResourceType
 } from "./resource";
+import {
+  normalizeResourceRightsReviewInput,
+  type ResourceRightsReviewInput
+} from "./resource-rights";
+import type { ResourceRightsStatus } from "./resource";
 
 export const RESOURCE_SUBMISSION_TITLE_MAX_LENGTH = 240;
 export const RESOURCE_SUBMISSION_DESCRIPTION_MAX_LENGTH = 4000;
@@ -43,6 +48,8 @@ export type ResourceSubmissionInput = {
 
 export type ResourceSubmissionRecord = ResourceSubmissionInput & {
   id: string;
+  rightsStatus: ResourceRightsStatus;
+  lastVerifiedAt: string | null;
   status: ResourceStatus;
   createdByUserId: string;
   submittedAt: string | null;
@@ -118,6 +125,7 @@ export function normalizeResourceSubmissionInput(
 export function normalizeResourceReviewInput(input: Record<string, unknown>): {
   decision: ResourceReviewDecision;
   note: string | null;
+  rights: ResourceRightsReviewInput | null;
 } {
   const decision = typeof input.decision === "string" ? input.decision : "";
   const note = nullableText(input.note);
@@ -130,7 +138,12 @@ export function normalizeResourceReviewInput(input: Record<string, unknown>): {
   if (note && note.length > RESOURCE_REVIEW_NOTE_MAX_LENGTH) {
     throw new Error("RESOURCE_REVIEW_NOTE_INVALID");
   }
-  return { decision, note };
+
+  return {
+    decision,
+    note,
+    rights: decision === "approve" ? normalizeResourceRightsReviewInput(input) : null
+  };
 }
 
 function normalizeTagIds(value: unknown): string[] {
