@@ -2,30 +2,30 @@
 
 DO $$
 DECLARE
-  member_one uuid := gen_random_uuid();
-  member_two uuid := gen_random_uuid();
-  reviewer uuid := gen_random_uuid();
-  category_id uuid := gen_random_uuid();
-  resource_id uuid := gen_random_uuid();
-  owned_resource_id uuid := gen_random_uuid();
-  report_one jsonb;
-  report_duplicate jsonb;
-  report_two jsonb;
-  summary jsonb;
-  reviewed integer;
-  actual integer;
+  v_member_one uuid := gen_random_uuid();
+  v_member_two uuid := gen_random_uuid();
+  v_reviewer uuid := gen_random_uuid();
+  v_category_id uuid := gen_random_uuid();
+  v_resource_id uuid := gen_random_uuid();
+  v_owned_resource_id uuid := gen_random_uuid();
+  v_report_one jsonb;
+  v_report_duplicate jsonb;
+  v_report_two jsonb;
+  v_summary jsonb;
+  v_reviewed integer;
+  v_actual integer;
 BEGIN
   IF to_regclass('public.resource_broken_link_reports') is null THEN
     RAISE EXCEPTION 'R1.11 verification failed: broken-link report table missing';
   END IF;
 
-  SELECT count(*) INTO actual
+  SELECT count(*) INTO v_actual
   FROM pg_class c
   JOIN pg_namespace n ON n.oid = c.relnamespace
   WHERE n.nspname = 'public'
     AND c.relname = 'resource_broken_link_reports'
     AND c.relrowsecurity;
-  IF actual <> 1 THEN
+  IF v_actual <> 1 THEN
     RAISE EXCEPTION 'R1.11 verification failed: broken-link report RLS missing';
   END IF;
 
@@ -47,35 +47,35 @@ BEGIN
     RAISE EXCEPTION 'R1.11 verification failed: service-role analytics grant missing';
   END IF;
 
-  SELECT count(*) INTO actual
+  SELECT count(*) INTO v_actual
   FROM information_schema.role_table_grants
   WHERE table_schema = 'public'
     AND table_name IN ('resource_broken_link_reports', 'activity_events')
     AND grantee IN ('anon', 'authenticated');
-  IF actual <> 0 THEN
-    RAISE EXCEPTION 'R1.11 verification failed: browser table grant detected: %', actual;
+  IF v_actual <> 0 THEN
+    RAISE EXCEPTION 'R1.11 verification failed: browser table grant detected: %', v_actual;
   END IF;
 
   INSERT INTO public.users(id, telegram_user_id, first_name)
   VALUES
-    (member_one, 'r111_member_one', 'Member One'),
-    (member_two, 'r111_member_two', 'Member Two'),
-    (reviewer, 'r111_reviewer', 'Reviewer');
+    (v_member_one, 'r111_member_one', 'Member One'),
+    (v_member_two, 'r111_member_two', 'Member Two'),
+    (v_reviewer, 'r111_reviewer', 'Reviewer');
 
   INSERT INTO public.resource_categories(id, slug, name)
-  VALUES (category_id, 'risk-management-r111', 'Risk Management R1.11');
+  VALUES (v_category_id, 'risk-management-r111', 'Risk Management R1.11');
 
   INSERT INTO public.resources(
     id, type, title, source_url, original_creator, category_id, language,
     rights_status, status, visibility, last_verified_at, published_at
   ) VALUES
     (
-      resource_id,
+      v_resource_id,
       'website',
       'R1.11 External Resource',
       'https://example.com/r111',
       'Example Creator',
-      category_id,
+      v_category_id,
       'en',
       'external',
       'published',
@@ -84,12 +84,12 @@ BEGIN
       now()
     ),
     (
-      owned_resource_id,
+      v_owned_resource_id,
       'guide',
       'R1.11 Owned Resource',
       null,
       'Nexgen',
-      category_id,
+      v_category_id,
       'en',
       'owned',
       'published',
@@ -98,39 +98,39 @@ BEGIN
       now()
     );
 
-  report_one := public.create_resource_broken_link_report(member_one, resource_id);
-  IF coalesce((report_one->>'created')::boolean, false) is not true THEN
+  v_report_one := public.create_resource_broken_link_report(v_member_one, v_resource_id);
+  IF coalesce((v_report_one->>'created')::boolean, false) is not true THEN
     RAISE EXCEPTION 'R1.11 verification failed: first report was not created';
   END IF;
 
-  report_duplicate := public.create_resource_broken_link_report(member_one, resource_id);
-  IF coalesce((report_duplicate->>'created')::boolean, true) is not false THEN
+  v_report_duplicate := public.create_resource_broken_link_report(v_member_one, v_resource_id);
+  IF coalesce((v_report_duplicate->>'created')::boolean, true) is not false THEN
     RAISE EXCEPTION 'R1.11 verification failed: duplicate open report was created';
   END IF;
 
-  report_two := public.create_resource_broken_link_report(member_two, resource_id);
-  IF coalesce((report_two->>'created')::boolean, false) is not true THEN
+  v_report_two := public.create_resource_broken_link_report(v_member_two, v_resource_id);
+  IF coalesce((v_report_two->>'created')::boolean, false) is not true THEN
     RAISE EXCEPTION 'R1.11 verification failed: second member report was not created';
   END IF;
 
-  SELECT count(*) INTO actual
-  FROM public.resource_broken_link_reports
-  WHERE resource_id = resource_id
-    AND status = 'open';
-  IF actual <> 2 THEN
-    RAISE EXCEPTION 'R1.11 verification failed: expected two open reports, got %', actual;
+  SELECT count(*) INTO v_actual
+  FROM public.resource_broken_link_reports br
+  WHERE br.resource_id = v_resource_id
+    AND br.status = 'open';
+  IF v_actual <> 2 THEN
+    RAISE EXCEPTION 'R1.11 verification failed: expected two open reports, got %', v_actual;
   END IF;
 
-  SELECT count(*) INTO actual
-  FROM public.activity_events
-  WHERE event_type = 'knowledge.resource.broken_link_reported'
-    AND payload->>'resourceId' = resource_id::text;
-  IF actual <> 2 THEN
+  SELECT count(*) INTO v_actual
+  FROM public.activity_events a
+  WHERE a.event_type = 'knowledge.resource.broken_link_reported'
+    AND a.payload->>'resourceId' = v_resource_id::text;
+  IF v_actual <> 2 THEN
     RAISE EXCEPTION 'R1.11 verification failed: duplicate report polluted activity events';
   END IF;
 
   BEGIN
-    PERFORM public.create_resource_broken_link_report(member_one, owned_resource_id);
+    PERFORM public.create_resource_broken_link_report(v_member_one, v_owned_resource_id);
     RAISE EXCEPTION 'R1.11 verification failed: owned/no-source resource accepted a broken-link report';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM LIKE 'R1.11 verification failed:%' THEN RAISE; END IF;
@@ -139,7 +139,7 @@ BEGIN
   INSERT INTO public.activity_events(user_id, event_type, payload)
   VALUES
     (
-      member_one,
+      v_member_one,
       'knowledge.search.performed',
       jsonb_build_object(
         'queryPresent', true,
@@ -149,85 +149,85 @@ BEGIN
         'tag', null
       )
     ),
-    (member_one, 'knowledge.resource.opened', jsonb_build_object('resourceId', resource_id)),
-    (member_one, 'knowledge.resource.saved', jsonb_build_object('resourceId', resource_id, 'saveKind', 'favorite')),
-    (member_one, 'knowledge.resource.completed', jsonb_build_object('resourceId', resource_id));
+    (v_member_one, 'knowledge.resource.opened', jsonb_build_object('resourceId', v_resource_id)),
+    (v_member_one, 'knowledge.resource.saved', jsonb_build_object('resourceId', v_resource_id, 'saveKind', 'favorite')),
+    (v_member_one, 'knowledge.resource.completed', jsonb_build_object('resourceId', v_resource_id));
 
   INSERT INTO public.activity_events(user_id, event_type, payload)
-  VALUES (member_one, 'knowledge.resource.completed', jsonb_build_object('resourceId', resource_id))
+  VALUES (v_member_one, 'knowledge.resource.completed', jsonb_build_object('resourceId', v_resource_id))
   ON CONFLICT DO NOTHING;
 
-  SELECT count(*) INTO actual
-  FROM public.activity_events
-  WHERE user_id = member_one
-    AND event_type = 'knowledge.resource.completed'
-    AND payload->>'resourceId' = resource_id::text;
-  IF actual <> 1 THEN
+  SELECT count(*) INTO v_actual
+  FROM public.activity_events a
+  WHERE a.user_id = v_member_one
+    AND a.event_type = 'knowledge.resource.completed'
+    AND a.payload->>'resourceId' = v_resource_id::text;
+  IF v_actual <> 1 THEN
     RAISE EXCEPTION 'R1.11 verification failed: completion dedupe invariant mismatch';
   END IF;
 
-  SELECT count(*) INTO actual
-  FROM public.activity_events
-  WHERE event_type = 'knowledge.search.performed'
-    AND payload ? 'query';
-  IF actual <> 0 THEN
+  SELECT count(*) INTO v_actual
+  FROM public.activity_events a
+  WHERE a.event_type = 'knowledge.search.performed'
+    AND a.payload ? 'query';
+  IF v_actual <> 0 THEN
     RAISE EXCEPTION 'R1.11 verification failed: raw search query key detected';
   END IF;
 
-  summary := public.knowledge_analytics_summary_v1(30);
-  IF (summary->>'searches')::integer <> 1
-    OR (summary->>'resourceOpens')::integer <> 1
-    OR (summary->>'saves')::integer <> 1
-    OR (summary->>'completions')::integer <> 1
-    OR (summary->>'brokenLinkReports')::integer <> 2
-    OR (summary->>'openBrokenLinkReports')::integer <> 2 THEN
-    RAISE EXCEPTION 'R1.11 verification failed: analytics summary counts mismatch: %', summary;
+  v_summary := public.knowledge_analytics_summary_v1(30);
+  IF (v_summary->>'searches')::integer <> 1
+    OR (v_summary->>'resourceOpens')::integer <> 1
+    OR (v_summary->>'saves')::integer <> 1
+    OR (v_summary->>'completions')::integer <> 1
+    OR (v_summary->>'brokenLinkReports')::integer <> 2
+    OR (v_summary->>'openBrokenLinkReports')::integer <> 2 THEN
+    RAISE EXCEPTION 'R1.11 verification failed: analytics summary counts mismatch: %', v_summary;
   END IF;
 
-  IF summary->'popularCategories'->0->>'slug' <> 'risk-management-r111' THEN
-    RAISE EXCEPTION 'R1.11 verification failed: popular category aggregation mismatch: %', summary->'popularCategories';
+  IF v_summary->'popularCategories'->0->>'slug' <> 'risk-management-r111' THEN
+    RAISE EXCEPTION 'R1.11 verification failed: popular category aggregation mismatch: %', v_summary->'popularCategories';
   END IF;
 
-  SELECT count(*) INTO actual
+  SELECT count(*) INTO v_actual
   FROM public.list_open_resource_broken_link_reports_v1(50) q
-  WHERE q.resource_id = resource_id
+  WHERE q.resource_id = v_resource_id
     AND q.report_count = 2;
-  IF actual <> 1 THEN
+  IF v_actual <> 1 THEN
     RAISE EXCEPTION 'R1.11 verification failed: grouped broken-link queue mismatch';
   END IF;
 
-  reviewed := public.review_resource_broken_link_reports(
-    resource_id,
-    reviewer,
+  v_reviewed := public.review_resource_broken_link_reports(
+    v_resource_id,
+    v_reviewer,
     'resolved',
     'Source checked and metadata repaired.'
   );
-  IF reviewed <> 2 THEN
-    RAISE EXCEPTION 'R1.11 verification failed: expected two reviewed reports, got %', reviewed;
+  IF v_reviewed <> 2 THEN
+    RAISE EXCEPTION 'R1.11 verification failed: expected two reviewed reports, got %', v_reviewed;
   END IF;
 
-  SELECT count(*) INTO actual
+  SELECT count(*) INTO v_actual
   FROM public.resource_broken_link_reports br
-  WHERE br.resource_id = resource_id
+  WHERE br.resource_id = v_resource_id
     AND br.status = 'resolved'
-    AND br.resolved_by_user_id = reviewer
+    AND br.resolved_by_user_id = v_reviewer
     AND br.resolved_at is not null;
-  IF actual <> 2 THEN
+  IF v_actual <> 2 THEN
     RAISE EXCEPTION 'R1.11 verification failed: resolution state mismatch';
   END IF;
 
-  SELECT count(*) INTO actual
+  SELECT count(*) INTO v_actual
   FROM public.audit_logs a
-  WHERE a.actor_user_id = reviewer
+  WHERE a.actor_user_id = v_reviewer
     AND a.action = 'knowledge.resource.broken_link.review'
     AND a.target_type = 'resource'
-    AND a.target_id = resource_id::text;
-  IF actual <> 1 THEN
+    AND a.target_id = v_resource_id::text;
+  IF v_actual <> 1 THEN
     RAISE EXCEPTION 'R1.11 verification failed: broken-link review audit missing';
   END IF;
 
-  summary := public.knowledge_analytics_summary_v1(30);
-  IF (summary->>'openBrokenLinkReports')::integer <> 0 THEN
+  v_summary := public.knowledge_analytics_summary_v1(30);
+  IF (v_summary->>'openBrokenLinkReports')::integer <> 0 THEN
     RAISE EXCEPTION 'R1.11 verification failed: resolved reports remain open in summary';
   END IF;
 END
