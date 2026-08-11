@@ -55,10 +55,10 @@ BEGIN
 
   INSERT INTO public.resources(
     id, type, title, description, source_url, original_creator, category_id, language,
-    rights_status, status, visibility, published_at, created_by_user_id
+    rights_status, status, visibility, last_verified_at, published_at, created_by_user_id
   ) VALUES (
     v_resource, 'article', 'Original title', 'Before', 'https://example.com/original', 'Original Author',
-    v_category, 'en', 'external', 'published', 'members', now(), v_actor
+    v_category, 'en', 'external', 'published', 'members', now(), now(), v_actor
   );
   INSERT INTO public.resource_tag_links(resource_id, tag_id) VALUES (v_resource, v_tag_one);
 
