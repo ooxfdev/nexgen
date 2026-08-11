@@ -13,6 +13,7 @@ import {
   getResourceSubmissionCopy,
   interpolateSubmissionCopy
 } from "@/knowledge/application/resource-submission-copy";
+import { getKnowledgeAnalyticsCopy } from "@/knowledge/application/knowledge-analytics-copy";
 import {
   RESOURCE_RIGHTS_STATUSES,
   type ResourceRightsStatus,
@@ -42,6 +43,7 @@ export default async function ResourceReviewPage() {
   const context = await loadSubmissionPageContext("knowledge.review");
   const t = createTranslator(context.locale);
   const copy = getResourceSubmissionCopy(context.locale);
+  const analyticsCopy = getKnowledgeAnalyticsCopy(context.locale);
   const result = await safeQueue(context.userId);
   const rightsStatuses = Object.fromEntries(
     RESOURCE_RIGHTS_STATUSES.map((status) => [
@@ -64,6 +66,9 @@ export default async function ResourceReviewPage() {
             {copy.mySubmissions}
           </ButtonLink>
           <ButtonLink href="/library" variant="secondary" size="sm">{copy.backLibrary}</ButtonLink>
+          <ButtonLink href="/library/review/analytics" variant="secondary" size="sm">
+            {analyticsCopy.nav}
+          </ButtonLink>
         </div>
 
         <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
