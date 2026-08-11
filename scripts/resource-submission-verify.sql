@@ -7,8 +7,8 @@ DECLARE
   reviewer uuid := gen_random_uuid();
   category uuid := gen_random_uuid();
   tag uuid := gen_random_uuid();
-  resource_id uuid;
-  rejected_id uuid;
+  v_resource_id uuid;
+  v_rejected_id uuid;
   actual integer;
   current_status public.resource_status;
 BEGIN
@@ -73,7 +73,7 @@ BEGIN
   INSERT INTO public.resource_tags(id, slug, name)
   VALUES (tag, 'r18-tag', 'R1.8 Tag');
 
-  resource_id := public.create_resource_submission(
+  v_resource_id := public.create_resource_submission(
     submitter,
     'website',
     'R1.8 Resource',
@@ -87,37 +87,37 @@ BEGIN
   );
 
   SELECT count(*) INTO actual
-  FROM public.resources
-  WHERE id = resource_id
-    AND created_by_user_id = submitter
-    AND status = 'pending_review'
-    AND visibility = 'reviewers'
-    AND rights_status = 'external'
-    AND submitted_at is not null
-    AND reviewed_at is null
-    AND reviewed_by_user_id is null
-    AND review_note is null
-    AND published_at is null;
+  FROM public.resources r
+  WHERE r.id = v_resource_id
+    AND r.created_by_user_id = submitter
+    AND r.status = 'pending_review'
+    AND r.visibility = 'reviewers'
+    AND r.rights_status = 'external'
+    AND r.submitted_at is not null
+    AND r.reviewed_at is null
+    AND r.reviewed_by_user_id is null
+    AND r.review_note is null
+    AND r.published_at is null;
   IF actual <> 1 THEN
     RAISE EXCEPTION 'R1.8 verification failed: new submission invariant mismatch';
   END IF;
 
   SELECT count(*) INTO actual
-  FROM public.resource_tag_links
-  WHERE resource_id = resource_id AND tag_id = tag;
+  FROM public.resource_tag_links rtl
+  WHERE rtl.resource_id = v_resource_id AND rtl.tag_id = tag;
   IF actual <> 1 THEN
     RAISE EXCEPTION 'R1.8 verification failed: submission tag was not persisted atomically';
   END IF;
 
   BEGIN
-    PERFORM public.review_resource_submission(resource_id, reviewer, 'needs_changes', null);
+    PERFORM public.review_resource_submission(v_resource_id, reviewer, 'needs_changes', null);
     RAISE EXCEPTION 'R1.8 verification failed: needs_changes without note unexpectedly succeeded';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM LIKE 'R1.8 verification failed:%' THEN RAISE; END IF;
   END;
 
   current_status := public.review_resource_submission(
-    resource_id,
+    v_resource_id,
     reviewer,
     'needs_changes',
     'Clarify the source description.'
@@ -127,7 +127,7 @@ BEGIN
   END IF;
 
   BEGIN
-    PERFORM public.review_resource_submission(resource_id, reviewer, 'approve', null);
+    PERFORM public.review_resource_submission(v_resource_id, reviewer, 'approve', null);
     RAISE EXCEPTION 'R1.8 verification failed: double review unexpectedly succeeded';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM LIKE 'R1.8 verification failed:%' THEN RAISE; END IF;
@@ -135,7 +135,7 @@ BEGIN
 
   BEGIN
     PERFORM public.revise_resource_submission(
-      resource_id,
+      v_resource_id,
       other_user,
       'website',
       'Forged revision',
@@ -153,7 +153,7 @@ BEGIN
   END;
 
   PERFORM public.revise_resource_submission(
-    resource_id,
+    v_resource_id,
     submitter,
     'article',
     'R1.8 Resource Revised',
@@ -167,38 +167,38 @@ BEGIN
   );
 
   SELECT count(*) INTO actual
-  FROM public.resources
-  WHERE id = resource_id
-    AND created_by_user_id = submitter
-    AND type = 'article'
-    AND status = 'pending_review'
-    AND visibility = 'reviewers'
-    AND reviewed_at is null
-    AND reviewed_by_user_id is null
-    AND review_note is null
-    AND published_at is null;
+  FROM public.resources r
+  WHERE r.id = v_resource_id
+    AND r.created_by_user_id = submitter
+    AND r.type = 'article'
+    AND r.status = 'pending_review'
+    AND r.visibility = 'reviewers'
+    AND r.reviewed_at is null
+    AND r.reviewed_by_user_id is null
+    AND r.review_note is null
+    AND r.published_at is null;
   IF actual <> 1 THEN
     RAISE EXCEPTION 'R1.8 verification failed: owner resubmission invariant mismatch';
   END IF;
 
-  current_status := public.review_resource_submission(resource_id, reviewer, 'approve', null);
+  current_status := public.review_resource_submission(v_resource_id, reviewer, 'approve', null);
   IF current_status <> 'published' THEN
     RAISE EXCEPTION 'R1.8 verification failed: approve did not publish';
   END IF;
 
   SELECT count(*) INTO actual
-  FROM public.resources
-  WHERE id = resource_id
-    AND status = 'published'
-    AND visibility = 'members'
-    AND published_at is not null
-    AND reviewed_at is not null
-    AND reviewed_by_user_id = reviewer;
+  FROM public.resources r
+  WHERE r.id = v_resource_id
+    AND r.status = 'published'
+    AND r.visibility = 'members'
+    AND r.published_at is not null
+    AND r.reviewed_at is not null
+    AND r.reviewed_by_user_id = reviewer;
   IF actual <> 1 THEN
     RAISE EXCEPTION 'R1.8 verification failed: published Resource invariant mismatch';
   END IF;
 
-  rejected_id := public.create_resource_submission(
+  v_rejected_id := public.create_resource_submission(
     submitter,
     'website',
     'Rejected Resource',
@@ -211,7 +211,7 @@ BEGIN
     '{}'::uuid[]
   );
   current_status := public.review_resource_submission(
-    rejected_id,
+    v_rejected_id,
     reviewer,
     'reject',
     'Not suitable for the Library.'
@@ -221,22 +221,22 @@ BEGIN
   END IF;
 
   SELECT count(*) INTO actual
-  FROM public.resources
-  WHERE id = rejected_id
-    AND status = 'rejected'
-    AND visibility = 'reviewers'
-    AND published_at is null
-    AND review_note is not null;
+  FROM public.resources r
+  WHERE r.id = v_rejected_id
+    AND r.status = 'rejected'
+    AND r.visibility = 'reviewers'
+    AND r.published_at is null
+    AND r.review_note is not null;
   IF actual <> 1 THEN
     RAISE EXCEPTION 'R1.8 verification failed: rejected Resource leaked publication state';
   END IF;
 
   SELECT count(*) INTO actual
-  FROM public.audit_logs
-  WHERE actor_user_id = reviewer
-    AND action = 'knowledge.resource.review'
-    AND target_type = 'resource'
-    AND target_id IN (resource_id::text, rejected_id::text);
+  FROM public.audit_logs a
+  WHERE a.actor_user_id = reviewer
+    AND a.action = 'knowledge.resource.review'
+    AND a.target_type = 'resource'
+    AND a.target_id IN (v_resource_id::text, v_rejected_id::text);
   IF actual <> 3 THEN
     RAISE EXCEPTION 'R1.8 verification failed: expected 3 immutable review audit entries, got %', actual;
   END IF;
