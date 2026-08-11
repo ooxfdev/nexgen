@@ -9,13 +9,11 @@ import {
   RESOURCE_SUBMISSION_DESCRIPTION_MAX_LENGTH,
   RESOURCE_SUBMISSION_LANGUAGE_MAX_LENGTH,
   RESOURCE_SUBMISSION_TITLE_MAX_LENGTH,
-  type ResourceSubmissionInput
+  type ResourceSubmissionInput,
+  type ResourceSubmissionTaxonomy,
+  type ResourceTaxonomyOption
 } from "@/knowledge/domain/resource-submission";
 import { RESOURCE_TYPES, type ResourceType } from "@/knowledge/domain/resource";
-import type {
-  ResourceSubmissionTaxonomy,
-  ResourceTaxonomyOption
-} from "@/infrastructure/supabase/resource-submissions";
 
 export type ResourceSubmissionFormLabels = {
   formTitle: string;
