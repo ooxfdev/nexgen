@@ -9,7 +9,10 @@ import { Icon } from "@/core/ui/icon";
 import { CollectionControl } from "@/knowledge/components/collection-control";
 import { FavoriteControl } from "@/knowledge/components/favorite-control";
 import { ReadLaterControl } from "@/knowledge/components/read-later-control";
+import { BrokenLinkReportControl } from "@/knowledge/components/broken-link-report-control";
+import { KnowledgeAnalyticsTracker } from "@/knowledge/components/knowledge-analytics-tracker";
 import { getResourceRightsCopy } from "@/knowledge/application/resource-rights-copy";
+import { getKnowledgeAnalyticsCopy } from "@/knowledge/application/knowledge-analytics-copy";
 import type { ResourceType } from "@/knowledge/domain/resource";
 import { RecheckMembershipButton } from "@/app/access/_components/recheck-membership-button";
 import { loadLibraryPageContext } from "../_context";
@@ -42,6 +45,7 @@ export default async function ResourceDetailPage({
   const context = await loadLibraryPageContext();
   const t = createTranslator(context.locale);
   const rightsCopy = getResourceRightsCopy(context.locale);
+  const analyticsCopy = getKnowledgeAnalyticsCopy(context.locale);
   const resource = await getPublishedLibraryResource(resourceId);
 
   if (!resource) notFound();
@@ -66,6 +70,7 @@ export default async function ResourceDetailPage({
       activeNav="library"
       accountActions={<RecheckMembershipButton compact locale={context.locale} />}
     >
+      <KnowledgeAnalyticsTracker event={{ event: "resource_open", resourceId: resource.id }} />
       <div className="nexgen-grid mx-auto min-h-[calc(100vh-4rem)] max-w-[1180px] px-4 pb-28 pt-6 md:px-7 md:pt-8 lg:pb-10">
         <ButtonLink href="/library" variant="ghost" size="sm">
           <span aria-hidden="true">←</span>
@@ -165,15 +170,36 @@ export default async function ResourceDetailPage({
                 />
               </dl>
               {resource.sourceUrl ? (
-                <a
-                  href={resource.sourceUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={buttonClassName({ variant: "secondary", className: "mt-5 w-full" })}
-                >
-                  {rightsCopy.openSource}
-                  <Icon name="arrow" size={15} />
-                </a>
+                <>
+                  <a
+                    href={resource.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={buttonClassName({ variant: "secondary", className: "mt-5 w-full" })}
+                  >
+                    {rightsCopy.openSource}
+                    <Icon name="arrow" size={15} />
+                  </a>
+                  <div className="mt-5 border-t border-[var(--border)] pt-5">
+                    <p className="text-sm font-semibold">{analyticsCopy.reportLinkTitle}</p>
+                    <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
+                      {analyticsCopy.reportLinkDescription}
+                    </p>
+                    <div className="mt-3">
+                      <BrokenLinkReportControl
+                        resourceId={resource.id}
+                        labels={{
+                          report: analyticsCopy.reportLink,
+                          reporting: analyticsCopy.reportingLink,
+                          reported: analyticsCopy.reportedLink,
+                          alreadyReported: analyticsCopy.alreadyReportedLink,
+                          failed: analyticsCopy.reportLinkFailed,
+                          retry: analyticsCopy.retry
+                        }}
+                      />
+                    </div>
+                  </div>
+                </>
               ) : null}
             </Card>
 
