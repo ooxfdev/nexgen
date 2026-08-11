@@ -1,3 +1,4 @@
+import { createTranslator } from "@/core/i18n";
 import { AppShell } from "@/core/ui/app-shell";
 import { Badge } from "@/core/ui/badge";
 import { ButtonLink } from "@/core/ui/button";
@@ -25,6 +26,7 @@ export const dynamic = "force-dynamic";
 export default async function KnowledgeAnalyticsPage() {
   const context = await loadSubmissionPageContext("knowledge.review");
   const copy = getKnowledgeAnalyticsCopy(context.locale);
+  const t = createTranslator(context.locale);
   const result = await safeAnalytics(context.userId);
 
   return (
@@ -41,7 +43,7 @@ export default async function KnowledgeAnalyticsPage() {
             {copy.backReview}
           </ButtonLink>
           <ButtonLink href="/library" variant="secondary" size="sm">
-            Library
+            {t("library.title")}
           </ButtonLink>
         </div>
 
@@ -59,12 +61,12 @@ export default async function KnowledgeAnalyticsPage() {
         ) : (
           <>
             <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <MetricCard label={copy.searches} value={result.summary.searches} />
-              <MetricCard label={copy.resourceOpens} value={result.summary.resourceOpens} />
-              <MetricCard label={copy.saves} value={result.summary.saves} />
-              <MetricCard label={copy.completions} value={result.summary.completions} />
-              <MetricCard label={copy.brokenReports} value={result.summary.brokenLinkReports} />
-              <MetricCard label={copy.openBrokenReports} value={result.summary.openBrokenLinkReports} />
+              <MetricCard label={copy.searches} value={result.summary.searches} locale={context.locale} />
+              <MetricCard label={copy.resourceOpens} value={result.summary.resourceOpens} locale={context.locale} />
+              <MetricCard label={copy.saves} value={result.summary.saves} locale={context.locale} />
+              <MetricCard label={copy.completions} value={result.summary.completions} locale={context.locale} />
+              <MetricCard label={copy.brokenReports} value={result.summary.brokenLinkReports} locale={context.locale} />
+              <MetricCard label={copy.openBrokenReports} value={result.summary.openBrokenLinkReports} locale={context.locale} />
             </div>
 
             <Card className="mt-6 p-5 md:p-6">
@@ -87,7 +89,7 @@ export default async function KnowledgeAnalyticsPage() {
                         </p>
                         <p className="text-xs text-[var(--text-subtle)]">{category.slug}</p>
                       </div>
-                      <Badge>{category.interactions}</Badge>
+                      <Badge>{new Intl.NumberFormat(context.locale).format(category.interactions)}</Badge>
                     </div>
                   ))}
                 </div>
@@ -99,8 +101,8 @@ export default async function KnowledgeAnalyticsPage() {
                 <h2 className="text-lg font-semibold">{copy.brokenQueue}</h2>
                 <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">{copy.brokenQueueDescription}</p>
               </div>
-              <Badge tone={result.reports.length > 0 ? "warning" : "default"}>
-                {result.summary.openBrokenLinkReports}
+              <Badge tone={result.reports.length > 0 ? "warning" : "neutral"}>
+                {new Intl.NumberFormat(context.locale).format(result.summary.openBrokenLinkReports)}
               </Badge>
             </div>
 
@@ -170,11 +172,11 @@ export default async function KnowledgeAnalyticsPage() {
   );
 }
 
-function MetricCard({ label, value }: { label: string; value: number }) {
+function MetricCard({ label, value, locale }: { label: string; value: number; locale: string }) {
   return (
     <Card className="p-5">
       <p className="text-xs font-semibold uppercase tracking-[.1em] text-[var(--text-subtle)]">{label}</p>
-      <p className="mt-3 text-3xl font-semibold tracking-[-.04em]">{value.toLocaleString("en-US")}</p>
+      <p className="mt-3 text-3xl font-semibold tracking-[-.04em]">{new Intl.NumberFormat(locale).format(value)}</p>
     </Card>
   );
 }
