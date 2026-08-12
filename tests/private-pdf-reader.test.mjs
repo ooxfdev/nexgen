@@ -159,6 +159,11 @@ test("reader exposes roadmap page and zoom controls with guarded retry states", 
   }
   assert.match(reader, /isUsableSignedUrl/);
   assert.match(reader, /#page=\$\{page\}&zoom=\$\{zoomValue\}/);
+  assert.match(reader, /createReadingProgressSaveQueue/);
+  assert.match(reader, /progressSaveQueue\.supersede\(resumedPage\)/);
+  assert.match(reader, /progressSaveQueue\.enqueue\(currentPage\)/);
+  assert.match(reader, /progressSaveQueue\.retry\(\)/);
+  assert.match(reader, /progressSaveQueue\.dispose\(\)/);
   assert.match(page, /loadLibraryPageContext\(\)/);
   assert.match(page, /getReadablePrivatePdf/);
   assert.match(page, /PrivatePdfReader/);
