@@ -1,0 +1,113 @@
+name: R0.3 Production Cutover V2
+
+on:
+  push:
+    branches:
+      - ops/r0.3-production-cutover-v2
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexgen-r0.3-production-cutover-v2
+  cancel-in-progress: false
+
+jobs:
+  cutover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+    env:
+      VERCEL_ORG_ID: team_tMixOfNAIFQ5k6iWEu3mnirq
+      VERCEL_PROJECT_ID: prj_g58YkhFl5TvVtYWQSlKdEBeeeDia
+      PROD_SUPABASE_URL: https://jryvaktzkforuxwmbfbg.supabase.co
+      PROD_SUPABASE_PUBLISHABLE_KEY: sb_publishable_H0ZO0uExz5aLIl629wHjcQ_rky3JOqF
+      EXPECTED_SUPABASE_REF: jryvaktzkforuxwmbfbg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pull current Vercel Production environment
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          npx vercel@58.1.0 link --yes --project nexgen-r0-preview --scope oxfdev --token="$VERCEL_TOKEN"
+          npx vercel@58.1.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Preflight Production backend credential
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          set -a
+          . .vercel/.env.production.local
+          set +a
+          if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo '::error::SUPABASE_SERVICE_ROLE_KEY is missing from Vercel Production. No Vercel variables were changed.'
+            exit 1
+          fi
+          if [[ "$SUPABASE_SERVICE_ROLE_KEY" == sb_secret_* ]]; then
+            STATUS="$(curl --silent --show-error --output "$RUNNER_TEMP/supabase-preflight.json" --write-out '%{http_code}' \
+              "$PROD_SUPABASE_URL/rest/v1/roles?select=key&limit=1" \
+              -H "apikey: $SUPABASE_SERVICE_ROLE_KEY")"
+          else
+            STATUS="$(curl --silent --show-error --output "$RUNNER_TEMP/supabase-preflight.json" --write-out '%{http_code}' \
+              "$PROD_SUPABASE_URL/rest/v1/roles?select=key&limit=1" \
+              -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+              -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY")"
+          fi
+          if [ "$STATUS" != '200' ]; then
+            echo "::error::Vercel Production backend credential does not authenticate against dedicated Production Supabase (HTTP $STATUS). No Vercel variables were changed."
+            exit 1
+          fi
+          echo 'Production backend credential preflight passed.'
+      - name: Cut over public Production identifiers
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$PROD_SUPABASE_URL" | npx vercel@58.1.0 env add NEXT_PUBLIC_SUPABASE_URL production --force --token="$VERCEL_TOKEN"
+          printf '%s' "$PROD_SUPABASE_PUBLISHABLE_KEY" | npx vercel@58.1.0 env add NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY production --force --token="$VERCEL_TOKEN"
+          printf '%s' 'production' | npx vercel@58.1.0 env add APP_ENV production --force --token="$VERCEL_TOKEN"
+      - name: Pull cut-over Production config
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx vercel@58.1.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Build exact main Production artifact
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx vercel@58.1.0 build --prod --token="$VERCEL_TOKEN"
+      - name: Deploy exact main Production artifact
+        id: deploy
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          DEPLOY_OUTPUT="$(npx vercel@58.1.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN")"
+          DEPLOY_URL="$(printf '%s\n' "$DEPLOY_OUTPUT" | grep -Eo 'https://[^ ]+\.vercel\.app' | tail -n 1)"
+          if [ -z "$DEPLOY_URL" ]; then
+            echo '::error::Production deployment URL could not be determined.'
+            exit 1
+          fi
+          echo "deployment_url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
+          echo 'Exact main Production artifact deployed.'
+      - name: Verify safe Production runtime fingerprint
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          DEPLOY_URL: ${{ steps.deploy.outputs.deployment_url }}
+        run: |
+          set -euo pipefail
+          npx vercel@58.1.0 curl /api/health --deployment "$DEPLOY_URL" --token="$VERCEL_TOKEN" > "$RUNNER_TEMP/health.json"
+          HEALTH_FILE="$RUNNER_TEMP/health.json" EXPECTED_REF="$EXPECTED_SUPABASE_REF" node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const health = JSON.parse(fs.readFileSync(process.env.HEALTH_FILE, 'utf8'));
+          if (health?.status !== 'ok') throw new Error('Production health is not ok');
+          if (health?.deployment?.environment !== 'production') throw new Error('Production environment fingerprint mismatch');
+          if (health?.deployment?.supabaseProjectRef !== process.env.EXPECTED_REF) throw new Error('Production Supabase project fingerprint mismatch');
+          console.log('Production runtime fingerprint verified.');
+          NODE
