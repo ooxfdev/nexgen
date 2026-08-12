@@ -35,6 +35,8 @@ async function run() {
   await pageContains(`/library/${ids.resource}`, sessions.member, seededTitle, "Resource detail");
   await pageContains(`/library/${ids.resource}/read`, sessions.member, seededTitle, "private PDF Reader shell");
 
+  await verifyCrossSiteMutationDenied();
+
   const favorite = await mutation(`/api/knowledge/resources/${ids.resource}/favorite`, sessions.member, "POST");
   assert.equal(favorite.status, 200, `favorite failed: ${await responseDebug(favorite)}`);
   assert.equal((await favorite.json()).favorited, true);
@@ -151,7 +153,7 @@ async function run() {
   await pageContains("/library/review/manage", sessions.admin, "Runtime Category Updated", "updated category in management surface");
 
   console.log("R1 MVP runtime proof: PASS");
-  console.log("Covered: auth gate, search, open, Reader shell, save, Continue Reading, Collection, submission, Admin review, Resource metadata, category management, permission negative.");
+  console.log("Covered: auth gate, same-origin/cross-site mutation boundary, search, open, Reader shell, save, Continue Reading, Collection, submission, Admin review, Resource metadata, category management, permission negative.");
   console.log("Private PDF signed-URL issuance is intentionally excluded because that route forces a live Telegram entitlement recheck; R1.3/R0.5 proof remains authoritative for that boundary.");
 }
 
@@ -174,6 +176,16 @@ async function verifyAnonymousLibraryGate() {
     html.includes("/auth/telegram") || html.includes("\\/auth\\/telegram"),
     "anonymous Library streamed response did not target Telegram authentication"
   );
+}
+
+async function verifyCrossSiteMutationDenied() {
+  const response = await request(`/api/knowledge/resources/${ids.resource}/favorite`, {
+    cookie: sessions.member,
+    method: "POST",
+    headers: { "sec-fetch-site": "cross-site" }
+  });
+  assert.equal(response.status, 403, "cross-site browser mutation was not rejected");
+  assert.equal((await response.json()).error, "invalid_origin");
 }
 
 function managedResourcePayload(title) {
@@ -206,7 +218,7 @@ async function mutation(path, cookie, method, body) {
     cookie,
     method,
     body,
-    headers: { origin: appUrl }
+    headers: { "sec-fetch-site": "same-origin" }
   });
 }
 
