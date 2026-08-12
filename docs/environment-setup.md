@@ -8,23 +8,27 @@ Nexgen's roadmap target remains three isolated environments:
 - Staging
 - Production
 
-At the fully isolated target, each environment uses separate database/storage resources, app URLs, configuration, and integration credentials where appropriate.
+Each environment must have an independent execution boundary. Staging and Production must use separate hosted database/storage resources, application configuration and integration credentials where appropriate. Development may use local Supabase plus fresh-database migration replay in CI so it remains isolated without consuming an additional hosted Free-plan project.
 
-## Current zero-cost bootstrap topology
+## Current zero-cost isolated topology
 
-The current Supabase organization is constrained by its active-project quota while another required project must remain active. Until an additional dedicated cloud environment is available, use this bootstrap topology:
+The project now uses the following zero-cost topology:
 
 | Environment role | Current implementation |
 |---|---|
 | Development | Local Supabase plus fresh-database migration replay in CI |
-| Staging / hosted QA | Existing `Nexgen Development` Supabase project with Vercel Preview/Staging candidates |
-| Production | Vercel Production runtime is configured and runtime-smoke validated, but currently shares the Nexgen cloud Supabase data project used for hosted QA |
+| Staging / hosted QA | `Nexgen Development` Supabase project (`pyhuahwdjinzeigrjkeo`) with Vercel Preview/Staging candidates sourced from `develop` |
+| Production | Dedicated `Nexgen Production` Supabase project (`jryvaktzkforuxwmbfbg`) with Vercel Production sourced from `main` |
 
-This is a budget-constrained bootstrap mode, **not** completion of R0.3 Environment Isolation. R0.3 remains IN_PROGRESS until Staging can be deployed and tested without touching a separate Production data environment.
+The hosted data/storage resources are now distinct. This removes the earlier shared-database provisioning blocker without requiring a paid Supabase branch or Pro plan.
+
+R0.3 is nevertheless still **IN_PROGRESS** because the Production Vercel runtime has not yet been cut over to the new Production project's full credential set and independently smoke-tested after that cutover.
+
+See `docs/r0.3-isolated-hosted-topology-proof.md` for the provisioning evidence and remaining completion boundary.
 
 ## Bootstrap Production validation
 
-The 2026-08-11 bootstrap Production proof established:
+The 2026-08-11 bootstrap Production proof established, before dedicated Production data/storage was provisioned:
 
 - 15/15 required Vercel Production environment-variable keys present without exposing values;
 - exact `main` Production build and deployment succeeded;
@@ -35,25 +39,25 @@ The 2026-08-11 bootstrap Production proof established:
 - deployment-scoped runtime review found no unexpected failure on the new Production deployment;
 - Supabase Security Advisor returned zero findings.
 
-See `docs/r0.3-bootstrap-production-proof.md` for the evidence boundary and exact proof record.
+See `docs/r0.3-bootstrap-production-proof.md` for that historical bootstrap evidence. It does not substitute for the post-cutover isolated Production smoke required now.
 
-## Public launch controls while in bootstrap mode
+## Current cutover controls
 
-Before accepting broader public traffic while hosted QA and Production still share one Nexgen cloud data project:
+Until the new Production runtime configuration is complete:
 
-- stop using the shared cloud project for concurrent destructive Staging/QA work during Production operating windows;
-- clean or explicitly retain only approved data;
-- keep Production credentials scoped to the Production Vercel environment and never copy them back into Development;
-- validate Telegram login and real Member / Non-member membership behavior after credential changes;
-- run the migration, health, authentication and membership smoke suite before meaningful releases;
-- repeat the backup/recovery drill before risky migrations;
-- preserve the known R0.3 isolation gap until a dedicated Staging data environment can be funded.
+- keep Staging pointed only at `pyhuahwdjinzeigrjkeo`;
+- keep Production schema changes limited to what is promoted on `main`;
+- do not copy Staging service-role, Telegram, session or OIDC secrets into Production;
+- configure the new Production Supabase URL, publishable key and matching Production service-role key as one coherent credential set;
+- validate Telegram login and real Member / Non-member membership behavior after Production credential changes;
+- run health, authentication, authorization, origin-security and runtime-isolation smoke before treating the cutover as complete;
+- preserve the R0.3 `IN_PROGRESS` status until both hosted environments pass independently.
 
-When budget allows, restore the roadmap target by adding a dedicated cloud Staging environment separate from Production.
+The Production `SUPABASE_SERVICE_ROLE_KEY` is server-only. Never commit it, print it to CI logs or store it in documentation.
 
 ## Isolation verification guard
 
-Once dedicated Staging and Production resources exist, verify their public identifiers before treating R0.3 as complete:
+Verify the real public identifiers with:
 
 ```bash
 NEXGEN_STAGING_APP_URL=https://staging.example.com \
@@ -65,7 +69,7 @@ npm run check:env-isolation
 
 The guard fails if Staging and Production share the same application origin or Supabase project ref. It consumes and prints only public URLs/project refs; it does not require secrets.
 
-See `docs/r0.3-environment-isolation-verification.md` for the completion boundary and negative-path behavior.
+After the deployments are wired, capture `/api/health` from both environments and run `npm run check:runtime-isolation` as documented in `docs/r0.3-environment-isolation-verification.md`.
 
 ## Required environment variables
 
@@ -76,8 +80,9 @@ See `.env.example`.
 - Server-only credentials must remain server-only.
 - Session signing material must be high entropy.
 - Never commit `.env.local`.
-- Never copy Production credentials into Development.
+- Never copy Production credentials into Development or Staging.
 - Production configuration must be reviewed independently rather than copied from Staging as a shortcut.
+- Public Supabase URL and publishable-key values must correspond to the same project as the server-only service-role key.
 
 ## Promotion flow
 

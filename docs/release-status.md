@@ -5,14 +5,14 @@
 **R0 — FOUNDATION**  
 State: **IN_PROGRESS**
 
-R0 remains the formal current release because R0.3 still lacks a dedicated hosted Staging data/storage environment isolated from Production.
+R0 remains the formal current release because R0.3 now has distinct hosted Staging and Production data/storage projects, but the Production runtime cutover, credential-isolation verification and final independent smoke are not complete yet.
 
 ## Controlled Parallel Release
 
 **R1 — KNOWLEDGE**  
 State: **COMPLETE ON `develop` / MVP EXIT GATE PASSED / NOT PROMOTED**
 
-The owner explicitly authorized controlled-parallel R1 development while the paid R0.3 hosted-isolation dependency remains pending. R1 implementation and exit validation are complete on `develop`, but R1 is not promoted to `main` or Production while R0.3 is unresolved. R2 has not started.
+The owner explicitly authorized controlled-parallel R1 development while the R0.3 hosted-isolation dependency remained pending. R1 implementation and exit validation are complete on `develop`, but R1 is not promoted to `main` or Production while R0.3 is unresolved. R2 has not started.
 
 ## Current Part Status
 
@@ -20,7 +20,7 @@ The owner explicitly authorized controlled-parallel R1 development while the pai
 |---|---|---|
 | R0.1 Repository Audit | COMPLETE | New-repo assessment documented |
 | R0.2 Architecture Foundation | COMPLETE | Modular Monolith docs/ADRs present; module-boundary guard and promoted production build verified |
-| R0.3 Environment Isolation | IN_PROGRESS / bootstrap Production validated | Production runtime/configuration and protected smoke are validated; dedicated Staging/Production data isolation remains pending |
+| R0.3 Environment Isolation | IN_PROGRESS / isolated hosted topology provisioned | Dedicated Staging and Production data/storage projects now exist and topology proof passes; Production runtime/secret cutover and independent final smoke remain |
 | R0.4 Database Foundation | COMPLETE | Fresh migration replay is continuously verified; server-role runtime privileges, RLS and browser privilege boundaries are reproducible from migrations |
 | R0.5 Telegram Identity | COMPLETE | Telegram OIDC login + real Member / Non-member / Join / Leave E2E verified against Development |
 | R0.6 Permission Engine | COMPLETE | Central request permission guard + live Member 403 / unauthenticated 401 smoke + Development role/privilege validation |
@@ -55,7 +55,7 @@ R0 must **not** be marked COMPLETE yet.
 
 Remaining Foundation blocker:
 
-- The zero-cost bootstrap topology uses local/CI Development and the existing Nexgen cloud data project for hosted QA and bootstrap Production. Production runtime configuration is validated, but R0.3 still lacks a dedicated cloud Staging data environment separate from Production data/storage.
+- The zero-cost topology now has local/CI Development, hosted Staging on `pyhuahwdjinzeigrjkeo`, and dedicated hosted Production on `jryvaktzkforuxwmbfbg`. The public topology guard passes, but the Vercel Production runtime still requires the matching Production Supabase credential cutover plus independent post-cutover runtime/security smoke before R0.3 can close.
 
 ## R1 Exit Criteria / MVP validation — 2026-08-12
 
@@ -73,7 +73,7 @@ Remaining Foundation blocker:
 - Post-merge R1 MVP Stabilization run `31552643639` passed fresh migration replay, server-role verification, Knowledge-management adversarial proof, isolated runtime fixtures, production build/application startup and the complete runtime HTTP core loop.
 - Repository issue search found no open issue matching P0, P1, access-control or security at this exit review; dedicated access-control/privacy proofs are green.
 
-R1 therefore satisfies its roadmap exit criteria on `develop` and the **MVP development gate is PASSED**. This is not a Production promotion: `main` remains untouched by R1 and the product must not be described as Production MVP until R0.3 hosted Staging data/storage isolation is closed and the controlled promotion path is executed.
+R1 therefore satisfies its roadmap exit criteria on `develop` and the **MVP development gate is PASSED**. This is not a Production promotion: `main` remains untouched by R1 and the product must not be described as Production MVP until R0.3 runtime cutover and isolated Staging/Production smoke are closed and the controlled promotion path is executed.
 
 ## R0.2 architecture validation — 2026-08-10
 
@@ -97,7 +97,21 @@ R0.2 is **COMPLETE** because the required architecture deliverables exist and th
 - Sensitive credential values were not exported into logs or documentation. This proof establishes key presence and runtime configuration parsing; it does not claim independent provider-API validity of sensitive credentials beyond normal application/runtime behavior.
 - Supabase Branching was evaluated as a possible isolation workaround but was quoted at `$0.01344/hour`, so no paid branch was created.
 
-R0.3 remains **IN_PROGRESS** because the roadmap's dedicated Staging/Production data isolation exit condition is still not met. See `docs/r0.3-bootstrap-production-proof.md`.
+This remains historical bootstrap evidence. The shared-data provisioning gap described by that proof was superseded on 2026-08-12 by the isolated hosted topology below; R0.3 still remains **IN_PROGRESS** until the new Production runtime cutover and independent smoke are complete. See `docs/r0.3-bootstrap-production-proof.md`.
+
+## R0.3 isolated hosted topology provisioning — 2026-08-12
+
+- An unrelated, unused Free-plan Supabase project was paused with owner authorization to free an active-project slot; no project was deleted and no paid branch was created.
+- Dedicated `Nexgen Production` was created in Singapore with project ref `jryvaktzkforuxwmbfbg` while hosted Staging remains isolated on `Nexgen Development` project ref `pyhuahwdjinzeigrjkeo`.
+- Production was initialized only from the four R0 migrations currently promoted on `main`; R1 migrations were deliberately not applied to Production.
+- Production Supabase Security Advisor returned zero findings after the R0 migration set.
+- Hosted Staging was reconciled to `develop` and now carries the complete 16-migration R0+R1 schema history, including `202608120002_server_role_table_privileges.sql`.
+- The real public topology passed `npm run check:env-isolation`: Staging and Production application origins differ and their Supabase project refs differ.
+- The latest `develop` Staging runtime fingerprint reports environment `staging` and project ref `pyhuahwdjinzeigrjkeo`.
+- The existing Production deployment predates the public runtime fingerprint and has not yet been cut over to the new Production Supabase credential set.
+- The new Production `SUPABASE_SERVICE_ROLE_KEY` is intentionally treated as an operator-controlled server secret and must not be committed, logged, passed through public workflow inputs or copied from Staging.
+
+The hosted provisioning blocker is therefore removed, but R0.3 remains **IN_PROGRESS** pending the Production Vercel credential cutover, exact post-cutover deployment, runtime fingerprint verification and independent health/auth/membership/authorization/origin-security smoke. See `docs/r0.3-isolated-hosted-topology-proof.md` and `docs/r0.3-environment-isolation-verification.md`.
 
 ## R0.4 database validation — 2026-08-12
 
