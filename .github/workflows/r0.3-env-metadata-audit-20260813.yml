@@ -27,21 +27,24 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Add explicit non-secret Preview defaults
+      - name: Check Supabase management credential availability
         shell: bash
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_TOKEN: ${{ secrets.SUPABASE_TOKEN }}
         run: |
           set -euo pipefail
           set +x
-          curl --fail --silent --show-error \
-            --request POST \
-            --url "https://api.vercel.com/v10/projects/$VERCEL_PROJECT_ID/env?teamId=$VERCEL_ORG_ID" \
-            --header "Authorization: Bearer $VERCEL_TOKEN" \
-            --header "Content-Type: application/json" \
-            --data '[{"key":"NEXGEN_SESSION_MAX_AGE_SECONDS","value":"604800","type":"sensitive","target":["preview"]},{"key":"LOG_LEVEL","value":"info","type":"sensitive","target":["preview"]}]' \
-            >/dev/null
-          echo 'Added explicit Preview-only defaults for session max age and log level.'
+          if [ -n "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            echo 'SUPABASE_ACCESS_TOKEN=present'
+          else
+            echo 'SUPABASE_ACCESS_TOKEN=missing'
+          fi
+          if [ -n "${SUPABASE_TOKEN:-}" ]; then
+            echo 'SUPABASE_TOKEN=present'
+          else
+            echo 'SUPABASE_TOKEN=missing'
+          fi
 
       - name: Fetch Vercel environment metadata only
         shell: bash
@@ -90,12 +93,11 @@ jobs:
               : Array.isArray(payload)
                 ? payload
                 : [];
-
-          const targets = (row) => {
-            if (Array.isArray(row?.target)) return row.target;
-            if (typeof row?.target === 'string') return [row.target];
-            return [];
-          };
+          const targets = (row) => Array.isArray(row?.target)
+            ? row.target
+            : typeof row?.target === 'string'
+              ? [row.target]
+              : [];
 
           let productionCount = 0;
           let previewCount = 0;
@@ -110,19 +112,15 @@ jobs:
               const rowTargets = targets(row);
               return rowTargets.includes('production') && rowTargets.includes('preview');
             });
-
             const production = prodRows.length > 0;
             const preview = previewRows.length > 0;
             const shared = sharedRows.length > 0;
             if (production) productionCount += 1;
             if (preview) previewCount += 1;
             if (shared) sharedCount += 1;
-
             const prodTypes = [...new Set(prodRows.map((row) => row?.type).filter(Boolean))].join(',') || 'none';
             const previewTypes = [...new Set(previewRows.map((row) => row?.type).filter(Boolean))].join(',') || 'none';
-
             console.log(`${key} production=${production ? 'yes' : 'no'} preview=${preview ? 'yes' : 'no'} shared_record=${shared ? 'yes' : 'no'} production_type=${prodTypes} preview_type=${previewTypes}`);
-
             if (!production) failures.push(`Production missing ${key}`);
             if (!preview) failures.push(`Preview missing ${key}`);
           }
