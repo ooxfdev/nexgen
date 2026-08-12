@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const workflow = readFileSync(".github/workflows/r1-mvp-proof.yml", "utf8");
+const runtime = readFileSync("scripts/r1-mvp-runtime-proof.mjs", "utf8");
+const setup = readFileSync("scripts/r1-mvp-runtime-setup.sql", "utf8");
+
+const requiredRuntimeFragments = [
+  'request("/library", { redirect: "manual" })',
+  'pageContains("/library", sessions.member',
+  'pageContains(`/search?q=',
+  'pageContains(`/library/${ids.resource}`',
+  'pageContains(`/library/${ids.resource}/read`',
+  '/favorite`, sessions.member, "POST"',
+  '/read-later`, sessions.member, "POST"',
+  '/reading-progress`,',
+  'mutation("/api/knowledge/collections"',
+  '/resources/${ids.resource}`',
+  'mutation("/api/knowledge/submissions"',
+  '/api/knowledge/reviews/${submissionId}',
+  'pageContains("/library/review", sessions.admin',
+  'pageContains("/library/review/manage", sessions.admin',
+  '/api/knowledge/resources/${submissionId}/manage',
+  'mutation("/api/knowledge/categories"',
+  '/api/knowledge/categories/${categoryId}'
+];
+
+test("R1 MVP proof uses fresh migrations, production build, and runtime HTTP boundaries", () => {
+  assert.match(workflow, /supabase db reset --local --no-seed/);
+  assert.match(workflow, /scripts\/knowledge-management-verify\.sql/);
+  assert.match(workflow, /npm run build/);
+  assert.match(workflow, /npm start -- --hostname 127\.0\.0\.1 --port 3100/);
+  assert.match(workflow, /node scripts\/r1-mvp-runtime-proof\.mjs/);
+  assert.match(workflow, /node-version: "22"/);
+  assert.match(workflow, /version: 2\.113\.0/);
+});
+
+test("R1 MVP runtime proof exercises the roadmap core loop and management surfaces", () => {
+  for (const fragment of requiredRuntimeFragments) {
+    assert.ok(runtime.includes(fragment), `missing runtime proof fragment: ${fragment}`);
+  }
+  assert.match(runtime, /memberReview\.status, 403/);
+  assert.match(runtime, /memberCatalogWrite\.status, 403/);
+  assert.match(runtime, /createHmac\("sha256", sessionSecret\)/);
+});
+
+test("R1 MVP runtime fixtures use normal roles and cached active memberships", () => {
+  assert.match(setup, /'member'::public\.platform_role/);
+  assert.match(setup, /'admin'::public\.platform_role/);
+  assert.match(setup, /'moderator'::public\.platform_role/);
+  assert.equal((setup.match(/'active', 'active', now\(\)/g) ?? []).length, 3);
+  assert.match(setup, /'pdf'/);
+  assert.match(setup, /private_pdf_available/);
+  assert.match(setup, /pdf_page_count/);
+});
+
+test("R1 MVP proof does not introduce an authentication or Telegram test bypass", () => {
+  assert.doesNotMatch(runtime, /\/api\/test/i);
+  assert.doesNotMatch(runtime, /bypass/i);
+  assert.doesNotMatch(workflow, /SKIP_TELEGRAM|BYPASS_AUTH|TEST_AUTH/i);
+  assert.match(runtime, /signed-URL issuance is intentionally excluded/);
+});
