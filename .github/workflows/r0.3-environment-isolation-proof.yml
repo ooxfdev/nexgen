@@ -1,0 +1,48 @@
+name: R0.3 Environment Isolation Proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      staging_app_url:
+        description: Public Staging application URL
+        required: true
+        type: string
+      production_app_url:
+        description: Public Production application URL
+        required: true
+        type: string
+      staging_supabase_url:
+        description: Public Staging Supabase project URL
+        required: true
+        type: string
+      production_supabase_url:
+        description: Public Production Supabase project URL
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r0.3-environment-isolation-proof
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Environment Isolation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify Staging and Production isolation
+        run: npm run check:env-isolation
+        env:
+          NEXGEN_STAGING_APP_URL: ${{ inputs.staging_app_url }}
+          NEXGEN_PRODUCTION_APP_URL: ${{ inputs.production_app_url }}
+          NEXGEN_STAGING_SUPABASE_URL: ${{ inputs.staging_supabase_url }}
+          NEXGEN_PRODUCTION_SUPABASE_URL: ${{ inputs.production_supabase_url }}
