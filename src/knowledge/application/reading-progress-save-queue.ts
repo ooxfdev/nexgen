@@ -4,6 +4,7 @@ export type ReadingProgressSaveState = {
 };
 
 export type ReadingProgressSaveQueue = {
+  supersede(page: number): void;
   enqueue(page: number): void;
   retry(): void;
   dispose(): void;
@@ -13,6 +14,7 @@ export function createReadingProgressSaveQueue(options: {
   save: (page: number) => Promise<void>;
   onState: (state: ReadingProgressSaveState) => void;
 }): ReadingProgressSaveQueue {
+  let latestPage: number | null = null;
   let queuedPage: number | null = null;
   let retryPage: number | null = null;
   let draining = false;
@@ -36,6 +38,10 @@ export function createReadingProgressSaveQueue(options: {
             continue;
           }
 
+          if (page !== latestPage) {
+            return;
+          }
+
           retryPage = page;
           options.onState({ status: "error", page });
           return;
@@ -44,7 +50,7 @@ export function createReadingProgressSaveQueue(options: {
         if (disposed) return;
         retryPage = null;
 
-        if (queuedPage === null) {
+        if (queuedPage === null && page === latestPage) {
           options.onState({ status: "saved", page });
         }
       }
@@ -58,20 +64,37 @@ export function createReadingProgressSaveQueue(options: {
   }
 
   return {
+    supersede(page) {
+      if (disposed) return;
+      latestPage = page;
+      retryPage = null;
+
+      if (queuedPage !== page) {
+        queuedPage = null;
+      }
+    },
     enqueue(page) {
       if (disposed) return;
+      latestPage = page;
       queuedPage = page;
       retryPage = null;
       void drain();
     },
     retry() {
-      if (disposed || retryPage === null) return;
+      if (
+        disposed ||
+        retryPage === null ||
+        retryPage !== latestPage
+      ) {
+        return;
+      }
       queuedPage = retryPage;
       retryPage = null;
       void drain();
     },
     dispose() {
       disposed = true;
+      latestPage = null;
       queuedPage = null;
       retryPage = null;
     }
