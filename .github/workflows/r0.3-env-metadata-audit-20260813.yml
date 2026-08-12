@@ -1,0 +1,146 @@
+name: R0.3 Vercel Environment Metadata Audit 2026-08-13
+
+on:
+  push:
+    branches:
+      - ops/r0.3-env-metadata-audit-20260813
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexgen-r0.3-env-metadata-audit-20260813
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      VERCEL_ORG_ID: team_tMixOfNAIFQ5k6iWEu3mnirq
+      VERCEL_PROJECT_ID: prj_g58YkhFl5TvVtYWQSlKdEBeeeDia
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Fetch Vercel environment metadata only
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v10/projects/$VERCEL_PROJECT_ID/env?teamId=$VERCEL_ORG_ID" \
+            > "$RUNNER_TEMP/vercel-env-metadata.json"
+
+      - name: Audit required key presence, scope, and shared records
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          ENV_FILE="$RUNNER_TEMP/vercel-env-metadata.json" node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+
+          const required = [
+            'NEXT_PUBLIC_APP_URL',
+            'APP_ENV',
+            'NEXGEN_SESSION_SECRET',
+            'NEXT_PUBLIC_SUPABASE_URL',
+            'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+            'SUPABASE_SERVICE_ROLE_KEY',
+            'TELEGRAM_BOT_TOKEN',
+            'TELEGRAM_COMMUNITY_CHAT_ID',
+            'NEXT_PUBLIC_TELEGRAM_BOT_USERNAME',
+            'NEXGEN_SESSION_MAX_AGE_SECONDS',
+            'TELEGRAM_AUTH_MAX_AGE_SECONDS',
+            'TELEGRAM_MEMBERSHIP_CACHE_SECONDS',
+            'LOG_LEVEL',
+            'TELEGRAM_OIDC_CLIENT_ID',
+            'TELEGRAM_OIDC_CLIENT_SECRET'
+          ];
+
+          const payload = JSON.parse(fs.readFileSync(process.env.ENV_FILE, 'utf8'));
+          const envs = Array.isArray(payload?.envs)
+            ? payload.envs
+            : Array.isArray(payload?.data)
+              ? payload.data
+              : Array.isArray(payload)
+                ? payload
+                : [];
+
+          const targets = (row) => {
+            if (Array.isArray(row?.target)) return row.target;
+            if (typeof row?.target === 'string') return [row.target];
+            return [];
+          };
+
+          let productionCount = 0;
+          let previewCount = 0;
+          let sharedCount = 0;
+          const failures = [];
+
+          for (const key of required) {
+            const rows = envs.filter((row) => row?.key === key);
+            const prodRows = rows.filter((row) => targets(row).includes('production'));
+            const previewRows = rows.filter((row) => targets(row).includes('preview'));
+            const sharedRows = rows.filter((row) => {
+              const rowTargets = targets(row);
+              return rowTargets.includes('production') && rowTargets.includes('preview');
+            });
+
+            const production = prodRows.length > 0;
+            const preview = previewRows.length > 0;
+            const shared = sharedRows.length > 0;
+            if (production) productionCount += 1;
+            if (preview) previewCount += 1;
+            if (shared) sharedCount += 1;
+
+            const prodTypes = [...new Set(prodRows.map((row) => row?.type).filter(Boolean))].join(',') || 'none';
+            const previewTypes = [...new Set(previewRows.map((row) => row?.type).filter(Boolean))].join(',') || 'none';
+
+            console.log(`${key} production=${production ? 'yes' : 'no'} preview=${preview ? 'yes' : 'no'} shared_record=${shared ? 'yes' : 'no'} production_type=${prodTypes} preview_type=${previewTypes}`);
+
+            if (!production) failures.push(`Production missing ${key}`);
+            if (!preview) failures.push(`Preview missing ${key}`);
+          }
+
+          const telegramRows = envs.filter((row) => row?.key === 'TELEGRAM_BOT_TOKEN');
+          const telegramShared = telegramRows.some((row) => {
+            const rowTargets = targets(row);
+            return rowTargets.includes('production') && rowTargets.includes('preview');
+          });
+          if (telegramShared) failures.push('TELEGRAM_BOT_TOKEN uses a shared Production+Preview record');
+
+          const supabaseServerRows = envs.filter((row) => row?.key === 'SUPABASE_SERVICE_ROLE_KEY');
+          const supabaseServerShared = supabaseServerRows.some((row) => {
+            const rowTargets = targets(row);
+            return rowTargets.includes('production') && rowTargets.includes('preview');
+          });
+          if (supabaseServerShared) failures.push('SUPABASE_SERVICE_ROLE_KEY uses a shared Production+Preview record');
+
+          console.log(`SUMMARY production_required=${productionCount}/${required.length}`);
+          console.log(`SUMMARY preview_required=${previewCount}/${required.length}`);
+          console.log(`SUMMARY required_keys_using_shared_records=${sharedCount}`);
+          console.log(`SUMMARY telegram_bot_token_shared=${telegramShared ? 'yes' : 'no'}`);
+          console.log(`SUMMARY supabase_server_key_shared=${supabaseServerShared ? 'yes' : 'no'}`);
+
+          if (failures.length > 0) {
+            console.error(`AUDIT_RESULT=NOT_ISOLATED (${failures.length} issue(s))`);
+            for (const failure of failures) console.error(`::error::${failure}`);
+            process.exitCode = 1;
+          } else {
+            console.log('AUDIT_RESULT=ISOLATED_METADATA');
+          }
+          NODE
+
+      - name: Remove ephemeral metadata file
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/vercel-env-metadata.json"
