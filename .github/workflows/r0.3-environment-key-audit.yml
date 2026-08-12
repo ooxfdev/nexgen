@@ -1,0 +1,96 @@
+name: R0.3 Environment Key Audit
+
+on:
+  push:
+    branches:
+      - ops/r0.3-production-cutover-v2
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexgen-r0.3-environment-key-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      VERCEL_ORG_ID: team_tMixOfNAIFQ5k6iWEu3mnirq
+      VERCEL_PROJECT_ID: prj_g58YkhFl5TvVtYWQSlKdEBeeeDia
+      EXPECTED_STAGING_REF: pyhuahwdjinzeigrjkeo
+      EXPECTED_PRODUCTION_REF: jryvaktzkforuxwmbfbg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Pull Vercel Production and Preview environments
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          set +x
+          npx vercel@58.1.0 link --yes --project nexgen-r0-preview --scope oxfdev --token="$VERCEL_TOKEN" >/dev/null
+          npx vercel@58.1.0 pull --yes --environment=production --token="$VERCEL_TOKEN" >/dev/null
+          cp .vercel/.env.production.local "$RUNNER_TEMP/prod.env"
+          npx vercel@58.1.0 pull --yes --environment=preview --token="$VERCEL_TOKEN" >/dev/null
+          cp .vercel/.env.preview.local "$RUNNER_TEMP/staging.env"
+
+      - name: Audit required keys, isolation and provider credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+
+          required_keys=(NEXT_PUBLIC_APP_URL APP_ENV NEXGEN_SESSION_SECRET NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABASE_SERVICE_ROLE_KEY TELEGRAM_BOT_TOKEN TELEGRAM_COMMUNITY_CHAT_ID NEXT_PUBLIC_TELEGRAM_BOT_USERNAME NEXGEN_SESSION_MAX_AGE_SECONDS TELEGRAM_AUTH_MAX_AGE_SECONDS TELEGRAM_MEMBERSHIP_CACHE_SECONDS LOG_LEVEL TELEGRAM_OIDC_CLIENT_ID TELEGRAM_OIDC_CLIENT_SECRET)
+
+          validate_file() {
+            local label="$1" file="$2" expected_env="$3" expected_ref="$4"
+            set -a; . "$file"; set +a
+            local missing=0
+            for key in "${required_keys[@]}"; do
+              if [ -z "${!key:-}" ]; then echo "::error::$label missing required key: $key"; missing=1; fi
+            done
+            test "$missing" -eq 0
+            test "$APP_ENV" = "$expected_env" || { echo "::error::$label APP_ENV mismatch"; exit 1; }
+            test "${#NEXGEN_SESSION_SECRET}" -ge 32 || { echo "::error::$label session secret too short"; exit 1; }
+            test "$NEXT_PUBLIC_SUPABASE_URL" = "https://${expected_ref}.supabase.co" || { echo "::error::$label Supabase URL/ref mismatch"; exit 1; }
+            [[ "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" == sb_publishable_* || "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" == eyJ* ]] || { echo "::error::$label publishable key format unexpected"; exit 1; }
+            [[ "$LOG_LEVEL" =~ ^(debug|info|warn|error)$ ]] || { echo "::error::$label LOG_LEVEL invalid"; exit 1; }
+            [[ "$NEXGEN_SESSION_MAX_AGE_SECONDS" =~ ^[1-9][0-9]*$ ]] || exit 1
+            [[ "$TELEGRAM_AUTH_MAX_AGE_SECONDS" =~ ^[1-9][0-9]*$ ]] || exit 1
+            [[ "$TELEGRAM_MEMBERSHIP_CACHE_SECONDS" =~ ^[1-9][0-9]*$ ]] || exit 1
+            export AUDIT_SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL" AUDIT_SUPABASE_KEY="$SUPABASE_SERVICE_ROLE_KEY" AUDIT_TELEGRAM_TOKEN="$TELEGRAM_BOT_TOKEN"
+            node --input-type=module <<'NODE'
+          const key = process.env.AUDIT_SUPABASE_KEY;
+          const headers = { apikey: key };
+          if (!key.startsWith('sb_secret_')) headers.Authorization = `Bearer ${key}`;
+          const db = await fetch(`${process.env.AUDIT_SUPABASE_URL}/rest/v1/roles?select=key&limit=1`, { headers });
+          if (!db.ok) throw new Error(`Supabase backend credential check failed with HTTP ${db.status}`);
+          const tg = await fetch(`https://api.telegram.org/bot${process.env.AUDIT_TELEGRAM_TOKEN}/getMe`);
+          const body = await tg.json().catch(() => null);
+          if (!tg.ok || body?.ok !== true) throw new Error('Telegram bot credential check failed');
+          NODE
+            unset AUDIT_SUPABASE_URL AUDIT_SUPABASE_KEY AUDIT_TELEGRAM_TOKEN
+            echo "$label: 15/15 required keys present and provider preflight passed."
+          }
+
+          validate_file Production "$RUNNER_TEMP/prod.env" production "$EXPECTED_PRODUCTION_REF"
+          set -a; . "$RUNNER_TEMP/prod.env"; set +a
+          PROD_APP_URL="$NEXT_PUBLIC_APP_URL"; PROD_SESSION="$NEXGEN_SESSION_SECRET"; PROD_SUPABASE_SERVER="$SUPABASE_SERVICE_ROLE_KEY"; PROD_TELEGRAM_TOKEN="$TELEGRAM_BOT_TOKEN"; PROD_OIDC_CLIENT_ID="$TELEGRAM_OIDC_CLIENT_ID"; PROD_OIDC_CLIENT_SECRET="$TELEGRAM_OIDC_CLIENT_SECRET"
+          validate_file Staging "$RUNNER_TEMP/staging.env" staging "$EXPECTED_STAGING_REF"
+          test "$NEXT_PUBLIC_APP_URL" != "$PROD_APP_URL" || { echo '::error::Staging and Production app URLs are identical'; exit 1; }
+          test "$NEXGEN_SESSION_SECRET" != "$PROD_SESSION" || { echo '::error::Staging and Production session secrets are identical'; exit 1; }
+          test "$SUPABASE_SERVICE_ROLE_KEY" != "$PROD_SUPABASE_SERVER" || { echo '::error::Staging and Production Supabase backend credentials are identical'; exit 1; }
+          [ "$TELEGRAM_BOT_TOKEN" != "$PROD_TELEGRAM_TOKEN" ] && echo 'Telegram bot tokens are isolated.' || echo '::warning::Staging and Production TELEGRAM_BOT_TOKEN are identical.'
+          [ "$TELEGRAM_OIDC_CLIENT_ID" != "$PROD_OIDC_CLIENT_ID" ] && echo 'Telegram OIDC client IDs are isolated.' || echo '::warning::Staging and Production TELEGRAM_OIDC_CLIENT_ID are identical.'
+          [ "$TELEGRAM_OIDC_CLIENT_SECRET" != "$PROD_OIDC_CLIENT_SECRET" ] && echo 'Telegram OIDC client secrets are isolated.' || echo '::warning::Staging and Production TELEGRAM_OIDC_CLIENT_SECRET are identical.'
+          echo 'Environment key audit completed without exposing credential values.'
