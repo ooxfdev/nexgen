@@ -7,6 +7,12 @@ import { verifyRuntimeFingerprint } from "./check-runtime-isolation.mjs";
 
 const ATTACKER_ORIGIN = "https://cross-origin-smoke.invalid";
 
+function required(name, value) {
+  const normalized = value?.trim();
+  if (!normalized) throw new Error(`Missing ${name}`);
+  return normalized;
+}
+
 function assertStatus(label, response, expected) {
   if (response.status !== expected) {
     throw new Error(`${label} expected HTTP ${expected}, received ${response.status}`);
@@ -33,7 +39,7 @@ function assertErrorPayload(label, payload, expectedError) {
   }
 }
 
-function assertTelegramOidcRedirect(label, response) {
+function assertTelegramOidcRedirect(label, response, expectedCallbackOrigin) {
   assertStatus(label, response, 307);
   const location = response.headers.get("location");
   if (!location) throw new Error(`${label} did not return a Location header`);
@@ -60,13 +66,34 @@ function assertTelegramOidcRedirect(label, response) {
   if (redirectUri.pathname !== "/api/auth/telegram/oidc/callback") {
     throw new Error(`${label} Telegram OAuth callback path is incorrect`);
   }
+
+  const callbackOrigin = normalizeOrigin(`${label} OIDC callback origin`, redirectUri.origin);
+  const approvedCallbackOrigin = normalizeOrigin(
+    `${label} expected OIDC callback origin`,
+    expectedCallbackOrigin
+  );
+  if (callbackOrigin !== approvedCallbackOrigin) {
+    throw new Error(
+      `${label} OIDC callback origin mismatch: expected ${approvedCallbackOrigin}, received ${callbackOrigin}`
+    );
+  }
 }
 
 export async function verifyRuntimeSmokeTarget(
-  { label, appUrl, expectedEnvironment, expectedSupabaseRef },
+  {
+    label,
+    appUrl,
+    expectedEnvironment,
+    expectedSupabaseRef,
+    expectedOidcCallbackOrigin
+  },
   fetchImpl = fetch
 ) {
   const appOrigin = normalizeOrigin(`${label} app URL`, appUrl);
+  const callbackOrigin = required(
+    `${label} expected OIDC callback origin`,
+    expectedOidcCallbackOrigin
+  );
   const commonHeaders = {
     accept: "application/json",
     "user-agent": "nexgen-r0.3-independent-runtime-smoke"
@@ -86,7 +113,11 @@ export async function verifyRuntimeSmokeTarget(
     redirect: "manual",
     headers: commonHeaders
   });
-  assertTelegramOidcRedirect(`${label} Telegram OIDC start`, oidcResponse);
+  assertTelegramOidcRedirect(
+    `${label} Telegram OIDC start`,
+    oidcResponse,
+    callbackOrigin
+  );
 
   const adminResponse = await fetchImpl(`${appOrigin}/api/admin/ping`, {
     method: "GET",
@@ -144,6 +175,7 @@ export async function verifyRuntimeSmokeTarget(
   return {
     label,
     appOrigin,
+    oidcCallbackOrigin: normalizeOrigin(`${label} OIDC callback origin`, callbackOrigin),
     environment: expectedEnvironment,
     supabaseProjectRef: expectedSupabaseRef
   };
@@ -151,13 +183,26 @@ export async function verifyRuntimeSmokeTarget(
 
 export async function verifyIndependentRuntimeSmoke(config, fetchImpl = fetch) {
   const approved = loadApprovedDeploymentTopology();
+  const stagingCallbackOrigin = required(
+    "NEXGEN_STAGING_OIDC_CALLBACK_ORIGIN",
+    config.stagingOidcCallbackOrigin
+  );
+  const approvedProductionOrigin = approved.production.appOrigin;
+
+  if (
+    normalizeOrigin("Staging OIDC callback origin", stagingCallbackOrigin) ===
+    normalizeOrigin("Production OIDC callback origin", approvedProductionOrigin)
+  ) {
+    throw new Error("Staging and Production OIDC callback origins must be different");
+  }
 
   const staging = await verifyRuntimeSmokeTarget(
     {
       label: "Staging",
       appUrl: config.stagingAppUrl,
       expectedEnvironment: approved.staging.environment,
-      expectedSupabaseRef: approved.staging.supabaseProjectRef
+      expectedSupabaseRef: approved.staging.supabaseProjectRef,
+      expectedOidcCallbackOrigin: stagingCallbackOrigin
     },
     fetchImpl
   );
@@ -167,7 +212,8 @@ export async function verifyIndependentRuntimeSmoke(config, fetchImpl = fetch) {
       label: "Production",
       appUrl: config.productionAppUrl,
       expectedEnvironment: approved.production.environment,
-      expectedSupabaseRef: approved.production.supabaseProjectRef
+      expectedSupabaseRef: approved.production.supabaseProjectRef,
+      expectedOidcCallbackOrigin: approvedProductionOrigin
     },
     fetchImpl
   );
@@ -178,16 +224,17 @@ export async function verifyIndependentRuntimeSmoke(config, fetchImpl = fetch) {
 async function main() {
   const result = await verifyIndependentRuntimeSmoke({
     stagingAppUrl: process.env.NEXGEN_STAGING_APP_URL,
+    stagingOidcCallbackOrigin: process.env.NEXGEN_STAGING_OIDC_CALLBACK_ORIGIN,
     productionAppUrl: process.env.NEXGEN_PRODUCTION_APP_URL
   });
 
   console.log("R0.3 independent runtime smoke: PASS");
   for (const target of [result.staging, result.production]) {
     console.log(
-      `${target.label}: ${target.appOrigin} -> ${target.environment} / ${target.supabaseProjectRef}`
+      `${target.label}: ${target.appOrigin} -> ${target.environment} / ${target.supabaseProjectRef}; OIDC callback ${target.oidcCallbackOrigin}`
     );
   }
-  console.log("Verified: health fingerprint, Telegram OIDC start, unauthenticated admin/membership denial, cross-origin membership/Mini App rejection");
+  console.log("Verified: health fingerprint, Telegram OIDC start/callback environment, unauthenticated admin/membership denial, cross-origin membership/Mini App rejection");
 }
 
 const directEntryUrl = process.argv[1]
