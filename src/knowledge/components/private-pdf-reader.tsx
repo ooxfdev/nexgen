@@ -227,7 +227,9 @@ export function PrivatePdfReader({
   }, [access, page, zoom]);
 
   function goToPage(nextPage: number) {
-    setPage(resumePage(nextPage, totalPages));
+    const resumedPage = resumePage(nextPage, totalPages);
+    progressSaveQueue.supersede(resumedPage);
+    setPage(resumedPage);
     setProgressState("idle");
   }
 
