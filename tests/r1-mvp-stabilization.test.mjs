@@ -36,6 +36,15 @@ test("R1 MVP proof uses fresh migrations, production build, and runtime HTTP bou
   assert.match(workflow, /version: 2\.113\.0/);
 });
 
+test("R1 MVP proof prefers the current server-only Supabase secret key", () => {
+  assert.match(workflow, /if \[ -n "\$\{SECRET_KEY:-\}" \]; then/);
+  assert.match(workflow, /SERVER_KEY="\$SECRET_KEY"/);
+  assert.match(workflow, /SERVER_KEY="\$\{SERVICE_ROLE_KEY:-\}"/);
+  assert.match(workflow, /SUPABASE_SERVICE_ROLE_KEY=\$SERVER_KEY/);
+  assert.doesNotMatch(workflow, /NEXT_PUBLIC_SUPABASE_SECRET/);
+  assert.doesNotMatch(workflow, /NEXT_PUBLIC_SUPABASE_SERVICE_ROLE/);
+});
+
 test("R1 MVP runtime proof exercises the roadmap core loop and management surfaces", () => {
   for (const fragment of requiredRuntimeFragments) {
     assert.ok(runtime.includes(fragment), `missing runtime proof fragment: ${fragment}`);
