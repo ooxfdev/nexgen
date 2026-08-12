@@ -1,10 +1,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import {
-  getSupabaseProjectRef,
-  verifyEnvironmentIsolation
-} from './check-environment-isolation.mjs';
+import { verifyEnvironmentIsolation } from './check-environment-isolation.mjs';
 
 function required(name, value) {
   const normalized = value?.trim();
