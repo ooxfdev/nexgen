@@ -1,0 +1,12 @@
+{
+  "staging": {
+    "environment": "staging",
+    "supabaseProjectRef": "pyhuahwdjinzeigrjkeo"
+  },
+  "production": {
+    "environment": "production",
+    "appOrigin": "https://nexgen-r0-preview.vercel.app",
+    "supabaseProjectRef": "jryvaktzkforuxwmbfbg",
+    "sourceBranch": "main"
+  }
+}
