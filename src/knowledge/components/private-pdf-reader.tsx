@@ -5,6 +5,7 @@ import { Button } from "@/core/ui/button";
 import { Card } from "@/core/ui/card";
 import { ErrorState } from "@/core/ui/error-state";
 import { Skeleton } from "@/core/ui/skeleton";
+import { createReadingProgressSaveQueue } from "@/knowledge/application/reading-progress-save-queue";
 import { resumePage } from "@/knowledge/domain/reading-progress";
 
 type PdfAccessResponse = {
@@ -163,14 +164,22 @@ export function PrivatePdfReader({
     [resourceId, totalPages]
   );
 
-  const persistProgress = useCallback(async () => {
-    try {
-      await saveReadingProgress(resourceId, page, totalPages);
-      setProgressState("saved");
-    } catch {
-      setProgressState("error");
-    }
-  }, [page, resourceId, totalPages]);
+  const progressSaveQueue = useMemo(
+    () =>
+      createReadingProgressSaveQueue({
+        save: async (currentPage) => {
+          await saveReadingProgress(resourceId, currentPage, totalPages);
+        },
+        onState: ({ status }) => {
+          setProgressState(status);
+        }
+      }),
+    [resourceId, totalPages]
+  );
+
+  useEffect(() => {
+    return () => progressSaveQueue.dispose();
+  }, [progressSaveQueue]);
 
   useEffect(() => {
     let active = true;
@@ -204,11 +213,12 @@ export function PrivatePdfReader({
 
   useEffect(() => {
     if (!access) return;
+    const currentPage = page;
     const timer = window.setTimeout(() => {
-      void persistProgress();
+      progressSaveQueue.enqueue(currentPage);
     }, PROGRESS_SAVE_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [access, persistProgress]);
+  }, [access, page, progressSaveQueue]);
 
   const frameSrc = useMemo(() => {
     if (!access) return null;
@@ -302,7 +312,7 @@ export function PrivatePdfReader({
         {progressState === "error" ? (
           <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]" aria-live="polite">
             <span>{labels.progressSaveFailed}</span>
-            <Button type="button" variant="ghost" size="sm" onClick={() => void persistProgress()}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => progressSaveQueue.retry()}>
               {labels.progressRetry}
             </Button>
           </div>
