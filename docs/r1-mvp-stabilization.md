@@ -12,7 +12,7 @@ The proof seeds isolated Member, Admin, and Moderator actors using the normal Ne
 
 Covered member loop:
 
-1. anonymous Library request is redirected to Telegram authentication;
+1. anonymous Library access is forced toward Telegram authentication and must not render the protected Member Resource; the assertion accepts either a normal 3xx or Next.js streamed Server Component redirect;
 2. active Member opens Library;
 3. Library search and Universal Search return the seeded Resource;
 4. Member opens Resource detail;
@@ -39,9 +39,17 @@ Covered authorized review/management loop:
 
 ## Database and security proof
 
-Before runtime execution, the workflow replays every migration from an empty database and reruns `scripts/knowledge-management-verify.sql`. That proof verifies the management RPC grant boundary, actor validation, published/archive state restriction, Resource/category mutation integrity, tag replacement, and audit-log before/after evidence.
+Before runtime execution, the workflow replays every migration from an empty database, verifies the server-role database privilege invariant, and reruns `scripts/knowledge-management-verify.sql`. The management proof verifies the RPC grant boundary, actor validation, published/archive state restriction, Resource/category mutation integrity, tag replacement, and audit-log before/after evidence.
 
-Application-level contract tests guard the proof itself so it cannot silently drift into a test-only auth or Telegram bypass.
+The first runtime attempt exposed a Foundation-level reproducibility gap: an empty local replay could create every table and pass the existing browser-privacy checks while the PostgreSQL `service_role` still lacked ordinary table privileges required by Nexgen server repositories. RLS bypass is not a substitute for PostgreSQL table privileges.
+
+`202608120002_server_role_table_privileges.sql` makes the backend invariant explicit instead of relying on provider/bootstrap defaults. It grants `service_role` schema usage plus CRUD on existing public tables and the required sequence privileges, and establishes matching default privileges for future tables/sequences created by migrations. It does **not** add `anon`/`authenticated` grants and deliberately does not grant execute on every function; privileged RPCs continue to own their explicit execute contracts.
+
+`scripts/server-role-privileges-verify.sql` now runs in the standard Nexgen Migration Replay as well as the R1 MVP runtime workflow. `scripts/recovery-verify.sql` independently checks the same positive server boundary during recovery drills. This closes the blind spot where a database could be migration-complete but unusable by the server application.
+
+The runtime workflow prefers Supabase's current server-only secret API key when the local CLI emits one and falls back to the legacy `service_role` key only when necessary. No elevated key is exported through a `NEXT_PUBLIC_*` variable.
+
+Application-level contract tests guard these proof contracts so they cannot silently drift into a test-only auth or Telegram bypass or weaken server/browser key separation.
 
 ## Private PDF boundary
 
