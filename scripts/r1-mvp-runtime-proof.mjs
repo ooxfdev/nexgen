@@ -27,9 +27,7 @@ const runtimeCategoryName = "Runtime Category";
 await run();
 
 async function run() {
-  const anonymous = await request("/library", { redirect: "manual" });
-  assert.ok([302, 303, 307, 308].includes(anonymous.status), `anonymous Library must redirect, got ${anonymous.status}`);
-  assert.match(anonymous.headers.get("location") ?? "", /\/auth\/telegram/);
+  await verifyAnonymousLibraryGate();
 
   await pageContains("/library", sessions.member, seededTitle, "member Library");
   await pageContains(`/library?q=${encodeURIComponent("Nexgen MVP Private")}`, sessions.member, seededTitle, "Library search");
@@ -155,6 +153,27 @@ async function run() {
   console.log("R1 MVP runtime proof: PASS");
   console.log("Covered: auth gate, search, open, Reader shell, save, Continue Reading, Collection, submission, Admin review, Resource metadata, category management, permission negative.");
   console.log("Private PDF signed-URL issuance is intentionally excluded because that route forces a live Telegram entitlement recheck; R1.3/R0.5 proof remains authoritative for that boundary.");
+}
+
+async function verifyAnonymousLibraryGate() {
+  const response = await request("/library", { redirect: "manual" });
+  const location = response.headers.get("location") ?? "";
+
+  if ([302, 303, 307, 308].includes(response.status)) {
+    assert.match(location, /\/auth\/telegram/, "anonymous Library redirect must target Telegram authentication");
+    return;
+  }
+
+  // Next.js App Router may encode a Server Component redirect in a streamed
+  // HTTP 200 response. In that case prove the protected Resource did not leak
+  // and the redirect target is still the Telegram authentication page.
+  assert.equal(response.status, 200, `unexpected anonymous Library status: ${response.status}`);
+  const html = await response.text();
+  assert.ok(!html.includes(seededTitle), "anonymous Library leaked a member-only Resource");
+  assert.ok(
+    html.includes("/auth/telegram") || html.includes("\\/auth\\/telegram"),
+    "anonymous Library streamed response did not target Telegram authentication"
+  );
 }
 
 function managedResourcePayload(title) {
