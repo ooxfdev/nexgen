@@ -1,3 +1,6 @@
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
 import { normalizeOrigin } from "./check-environment-isolation.mjs";
 import { loadApprovedDeploymentTopology } from "./check-production-cutover-preflight.mjs";
 import { verifyRuntimeFingerprint } from "./check-runtime-isolation.mjs";
@@ -187,7 +190,11 @@ async function main() {
   console.log("Verified: health fingerprint, Telegram OIDC start, unauthenticated admin/membership denial, cross-origin membership/Mini App rejection");
 }
 
-if (import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+const directEntryUrl = process.argv[1]
+  ? pathToFileURL(resolve(process.argv[1])).href
+  : undefined;
+
+if (directEntryUrl === import.meta.url) {
   main().catch((error) => {
     console.error(
       `R0.3 independent runtime smoke: FAIL — ${error instanceof Error ? error.message : String(error)}`
