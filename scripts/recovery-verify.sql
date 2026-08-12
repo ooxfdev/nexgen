@@ -77,6 +77,35 @@ BEGIN
     RAISE EXCEPTION 'recovery verification failed: browser roles retained % non-SELECT catalog grants', actual;
   END IF;
 
+  IF NOT has_schema_privilege('service_role', 'public', 'USAGE') THEN
+    RAISE EXCEPTION 'recovery verification failed: service_role lacks USAGE on public schema';
+  END IF;
+
+  SELECT count(*) INTO actual
+  FROM pg_tables t
+  WHERE t.schemaname = 'public'
+    AND NOT (
+      has_table_privilege('service_role', format('%I.%I', t.schemaname, t.tablename), 'SELECT')
+      AND has_table_privilege('service_role', format('%I.%I', t.schemaname, t.tablename), 'INSERT')
+      AND has_table_privilege('service_role', format('%I.%I', t.schemaname, t.tablename), 'UPDATE')
+      AND has_table_privilege('service_role', format('%I.%I', t.schemaname, t.tablename), 'DELETE')
+    );
+  IF actual <> 0 THEN
+    RAISE EXCEPTION 'recovery verification failed: service_role lacks CRUD privileges on % public tables', actual;
+  END IF;
+
+  SELECT count(*) INTO actual
+  FROM information_schema.sequences s
+  WHERE s.sequence_schema = 'public'
+    AND NOT (
+      has_sequence_privilege('service_role', format('%I.%I', s.sequence_schema, s.sequence_name), 'USAGE')
+      AND has_sequence_privilege('service_role', format('%I.%I', s.sequence_schema, s.sequence_name), 'SELECT')
+      AND has_sequence_privilege('service_role', format('%I.%I', s.sequence_schema, s.sequence_name), 'UPDATE')
+    );
+  IF actual <> 0 THEN
+    RAISE EXCEPTION 'recovery verification failed: service_role lacks privileges on % public sequences', actual;
+  END IF;
+
   SELECT count(*) INTO actual
   FROM pg_class c
   JOIN pg_namespace n ON n.oid = c.relnamespace
