@@ -71,16 +71,30 @@ jobs:
           set -euo pipefail
           eval "$(supabase status -o env)"
           test -n "${API_URL:-}"
-          test -n "${SERVICE_ROLE_KEY:-}"
+
           if [ -n "${PUBLISHABLE_KEY:-}" ]; then
             PUBLIC_KEY="$PUBLISHABLE_KEY"
           else
             PUBLIC_KEY="${ANON_KEY:-}"
           fi
           test -n "$PUBLIC_KEY"
+
+          # Supabase's current backend API key is the opaque sb_secret_* key.
+          # Keep a legacy service_role JWT fallback for CLI/platform versions
+          # that have not emitted SECRET_KEY yet. Both remain server-only.
+          if [ -n "${SECRET_KEY:-}" ]; then
+            SERVER_KEY="$SECRET_KEY"
+            SERVER_KEY_KIND="secret"
+          else
+            SERVER_KEY="${SERVICE_ROLE_KEY:-}"
+            SERVER_KEY_KIND="legacy-service-role"
+          fi
+          test -n "$SERVER_KEY"
+          echo "Using local Supabase backend key type: $SERVER_KEY_KIND"
+
           echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
           echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLIC_KEY" >> "$GITHUB_ENV"
-          echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$SERVER_KEY" >> "$GITHUB_ENV"
 
       - name: Build production application
         run: npm run build
