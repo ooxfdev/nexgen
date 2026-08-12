@@ -1,4 +1,5 @@
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 function required(name, value) {
   const normalized = value?.trim();
@@ -16,7 +17,7 @@ export function normalizeOrigin(name, value) {
     throw new Error(`${name} must be a valid absolute URL`);
   }
 
-  if (!['http:', 'https:'].includes(url.protocol)) {
+  if (!["http:", "https:"].includes(url.protocol)) {
     throw new Error(`${name} must use http or https`);
   }
 
@@ -40,23 +41,29 @@ export function getSupabaseProjectRef(name, value) {
 }
 
 export function verifyEnvironmentIsolation(config) {
-  const stagingAppOrigin = normalizeOrigin('NEXGEN_STAGING_APP_URL', config.stagingAppUrl);
-  const productionAppOrigin = normalizeOrigin('NEXGEN_PRODUCTION_APP_URL', config.productionAppUrl);
+  const stagingAppOrigin = normalizeOrigin(
+    "NEXGEN_STAGING_APP_URL",
+    config.stagingAppUrl
+  );
+  const productionAppOrigin = normalizeOrigin(
+    "NEXGEN_PRODUCTION_APP_URL",
+    config.productionAppUrl
+  );
   const stagingSupabaseRef = getSupabaseProjectRef(
-    'NEXGEN_STAGING_SUPABASE_URL',
+    "NEXGEN_STAGING_SUPABASE_URL",
     config.stagingSupabaseUrl
   );
   const productionSupabaseRef = getSupabaseProjectRef(
-    'NEXGEN_PRODUCTION_SUPABASE_URL',
+    "NEXGEN_PRODUCTION_SUPABASE_URL",
     config.productionSupabaseUrl
   );
 
   if (stagingAppOrigin === productionAppOrigin) {
-    throw new Error('Staging and Production application origins must be different');
+    throw new Error("Staging and Production application origins must be different");
   }
 
   if (stagingSupabaseRef === productionSupabaseRef) {
-    throw new Error('Staging and Production must use different Supabase projects');
+    throw new Error("Staging and Production must use different Supabase projects");
   }
 
   return {
@@ -75,17 +82,18 @@ function main() {
     productionSupabaseUrl: process.env.NEXGEN_PRODUCTION_SUPABASE_URL
   });
 
-  console.log('Environment isolation verification: PASS');
+  console.log("Environment isolation verification: PASS");
   console.log(`Staging app origin: ${result.stagingAppOrigin}`);
   console.log(`Production app origin: ${result.productionAppOrigin}`);
   console.log(`Staging Supabase project ref: ${result.stagingSupabaseRef}`);
   console.log(`Production Supabase project ref: ${result.productionSupabaseRef}`);
 }
 
-const isDirectExecution =
-  process.argv[1] && fileURLToPath(import.meta.url) === fileURLToPath(new URL(`file://${process.argv[1]}`));
+const directEntryUrl = process.argv[1]
+  ? pathToFileURL(resolve(process.argv[1])).href
+  : undefined;
 
-if (isDirectExecution) {
+if (directEntryUrl === import.meta.url) {
   try {
     main();
   } catch (error) {
