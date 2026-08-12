@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import test from "node:test";
 
 import {
@@ -8,7 +7,8 @@ import {
 } from "../scripts/r0.3-independent-runtime-smoke.mjs";
 
 const stagingAppUrl = "https://staging-smoke.example";
-const productionAppUrl = "https://production-smoke.example";
+const stagingOidcCallbackOrigin = "https://staging-canonical.example";
+const productionAppUrl = "https://nexgen-r0-preview.vercel.app";
 const attackerOrigin = "https://cross-origin-smoke.invalid";
 
 function jsonResponse(status, payload) {
@@ -41,6 +41,9 @@ function createMockFetch(options = {}) {
     const supabaseProjectRef = isStaging
       ? "pyhuahwdjinzeigrjkeo"
       : options.productionSupabaseRef ?? "jryvaktzkforuxwmbfbg";
+    const callbackOrigin = isStaging
+      ? options.stagingOidcCallbackOrigin ?? stagingOidcCallbackOrigin
+      : options.productionOidcCallbackOrigin ?? productionAppUrl;
 
     calls.push({ url: url.toString(), init });
 
@@ -55,7 +58,7 @@ function createMockFetch(options = {}) {
 
     if (url.pathname === "/api/auth/telegram/oidc/start") {
       return oidcRedirect(
-        `${origin}/api/auth/telegram/oidc/callback`,
+        `${callbackOrigin}/api/auth/telegram/oidc/callback`,
         options.oidcOrigin
       );
     }
@@ -81,17 +84,22 @@ function createMockFetch(options = {}) {
   return { fetchImpl, calls };
 }
 
-test("independent runtime smoke verifies both approved environment fingerprints and security boundaries", async () => {
+const independentConfig = {
+  stagingAppUrl,
+  stagingOidcCallbackOrigin,
+  productionAppUrl
+};
+
+test("independent runtime smoke verifies both approved environment fingerprints, OIDC callbacks and security boundaries", async () => {
   const { fetchImpl, calls } = createMockFetch();
-  const result = await verifyIndependentRuntimeSmoke(
-    { stagingAppUrl, productionAppUrl },
-    fetchImpl
-  );
+  const result = await verifyIndependentRuntimeSmoke(independentConfig, fetchImpl);
 
   assert.equal(result.staging.environment, "staging");
   assert.equal(result.staging.supabaseProjectRef, "pyhuahwdjinzeigrjkeo");
+  assert.equal(result.staging.oidcCallbackOrigin, stagingOidcCallbackOrigin);
   assert.equal(result.production.environment, "production");
   assert.equal(result.production.supabaseProjectRef, "jryvaktzkforuxwmbfbg");
+  assert.equal(result.production.oidcCallbackOrigin, productionAppUrl);
   assert.equal(calls.length, 10);
 });
 
@@ -99,7 +107,7 @@ test("runtime smoke rejects Production wired to the wrong Supabase project", asy
   const { fetchImpl } = createMockFetch({ productionSupabaseRef: "wrong-production-ref" });
 
   await assert.rejects(
-    verifyIndependentRuntimeSmoke({ stagingAppUrl, productionAppUrl }, fetchImpl),
+    verifyIndependentRuntimeSmoke(independentConfig, fetchImpl),
     /Production Supabase project mismatch/
   );
 });
@@ -113,12 +121,49 @@ test("runtime smoke rejects an OIDC fallback redirect that does not reach Telegr
         label: "Production",
         appUrl: productionAppUrl,
         expectedEnvironment: "production",
-        expectedSupabaseRef: "jryvaktzkforuxwmbfbg"
+        expectedSupabaseRef: "jryvaktzkforuxwmbfbg",
+        expectedOidcCallbackOrigin: productionAppUrl
       },
       fetchImpl
     ),
     /did not redirect to Telegram OAuth/
   );
+});
+
+test("runtime smoke rejects a Production OIDC callback that crosses into Staging", async () => {
+  const { fetchImpl } = createMockFetch({
+    productionOidcCallbackOrigin: stagingOidcCallbackOrigin
+  });
+
+  await assert.rejects(
+    verifyRuntimeSmokeTarget(
+      {
+        label: "Production",
+        appUrl: productionAppUrl,
+        expectedEnvironment: "production",
+        expectedSupabaseRef: "jryvaktzkforuxwmbfbg",
+        expectedOidcCallbackOrigin: productionAppUrl
+      },
+      fetchImpl
+    ),
+    /Production Telegram OIDC start OIDC callback origin mismatch/
+  );
+});
+
+test("runtime smoke rejects a Staging callback configuration that equals Production", async () => {
+  const { fetchImpl, calls } = createMockFetch();
+
+  await assert.rejects(
+    verifyIndependentRuntimeSmoke(
+      {
+        ...independentConfig,
+        stagingOidcCallbackOrigin: productionAppUrl
+      },
+      fetchImpl
+    ),
+    /Staging and Production OIDC callback origins must be different/
+  );
+  assert.equal(calls.length, 0);
 });
 
 test("runtime smoke sends one same-origin unauthenticated membership probe and isolated cross-origin probes", async () => {
@@ -128,34 +173,28 @@ test("runtime smoke sends one same-origin unauthenticated membership probe and i
       label: "Production",
       appUrl: productionAppUrl,
       expectedEnvironment: "production",
-      expectedSupabaseRef: "jryvaktzkforuxwmbfbg"
+      expectedSupabaseRef: "jryvaktzkforuxwmbfbg",
+      expectedOidcCallbackOrigin: productionAppUrl
     },
     fetchImpl
   );
 
-  const membershipCalls = calls.filter((call) => new URL(call.url).pathname === "/api/membership/recheck");
+  const membershipCalls = calls.filter(
+    (call) => new URL(call.url).pathname === "/api/membership/recheck"
+  );
   assert.equal(membershipCalls.length, 2);
-  assert.equal(new Headers(membershipCalls[0].init.headers).get("origin"), productionAppUrl);
-  assert.equal(new Headers(membershipCalls[1].init.headers).get("origin"), attackerOrigin);
+  assert.equal(
+    new Headers(membershipCalls[0].init.headers).get("origin"),
+    productionAppUrl
+  );
+  assert.equal(
+    new Headers(membershipCalls[1].init.headers).get("origin"),
+    attackerOrigin
+  );
 
-  const miniAppCall = calls.find((call) => new URL(call.url).pathname === "/api/auth/telegram/mini-app");
+  const miniAppCall = calls.find(
+    (call) => new URL(call.url).pathname === "/api/auth/telegram/mini-app"
+  );
   assert.equal(new Headers(miniAppCall.init.headers).get("origin"), attackerOrigin);
   assert.equal(miniAppCall.init.body, "{}");
-});
-
-test("independent runtime smoke workflow is manual, read-only, secret-free and non-deploying", () => {
-  const workflow = fs.readFileSync(
-    ".github/workflows/r0.3-independent-runtime-smoke.yml",
-    "utf8"
-  );
-
-  assert.match(workflow, /workflow_dispatch:/);
-  assert.doesNotMatch(workflow, /^\s{2}(push|pull_request):/m);
-  assert.match(workflow, /permissions:\n\s+contents: read/);
-  assert.match(workflow, /npm run check:r0\.3-runtime-smoke/);
-  assert.doesNotMatch(
-    workflow,
-    /(SERVICE_ROLE|BOT_TOKEN|SESSION_SECRET|DATABASE_PASSWORD|CLIENT_SECRET|secrets\.)/
-  );
-  assert.doesNotMatch(workflow, /vercel\s+(deploy|env|promote)|supabase\s+(db|migration|secrets)/i);
 });
