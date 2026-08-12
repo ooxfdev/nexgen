@@ -1,0 +1,24 @@
+{
+  "productionRelease": "R0",
+  "sourceBranch": "main",
+  "promotionState": "locked",
+  "allowedMigrationFiles": [
+    "202608090001_r0_foundation.sql",
+    "202608090002_r0_foundation_hardening.sql",
+    "202608090003_r0_advisor_hardening.sql",
+    "202608090004_r0_telegram_identity_atomic.sql"
+  ],
+  "blockedPathPrefixes": [
+    "src/knowledge/",
+    "src/app/api/knowledge/",
+    "src/app/library/",
+    "src/app/search/"
+  ],
+  "requiredReleaseStatusFragments": [
+    "**R0 — FOUNDATION**",
+    "State: **IN_PROGRESS**",
+    "**R1 — KNOWLEDGE**",
+    "NOT PROMOTED",
+    "R0 must **not** be marked COMPLETE yet."
+  ]
+}

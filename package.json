@@ -19,6 +19,7 @@
     "quality": "npm run verify:foundation && npm run check:boundaries && npm run check:i18n && npm run check:design && npm run check:ci && npm run check:migrations && npm test && npm run lint && npm run typecheck && npm run build",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "verify:external": "node --env-file=.env.local scripts/verify-external-config.mjs",
+    "check:production-release": "node scripts/check-production-release-governance.mjs",
     "check:i18n": "node scripts/check-i18n-strings.mjs",
     "check:design": "node scripts/check-design-system.mjs",
     "check:migrations": "node scripts/check-migrations.mjs",
