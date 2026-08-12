@@ -3,8 +3,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const workflow = readFileSync(".github/workflows/r1-mvp-proof.yml", "utf8");
+const ciWorkflow = readFileSync(".github/workflows/ci.yml", "utf8");
 const runtime = readFileSync("scripts/r1-mvp-runtime-proof.mjs", "utf8");
 const setup = readFileSync("scripts/r1-mvp-runtime-setup.sql", "utf8");
+const serverRoleMigration = readFileSync(
+  "supabase/migrations/202608120002_server_role_table_privileges.sql",
+  "utf8"
+);
+const serverRoleVerify = readFileSync("scripts/server-role-privileges-verify.sql", "utf8");
 
 const requiredRuntimeFragments = [
   'request("/library", { redirect: "manual" })',
@@ -28,6 +34,7 @@ const requiredRuntimeFragments = [
 
 test("R1 MVP proof uses fresh migrations, production build, and runtime HTTP boundaries", () => {
   assert.match(workflow, /supabase db reset --local --no-seed/);
+  assert.match(workflow, /scripts\/server-role-privileges-verify\.sql/);
   assert.match(workflow, /scripts\/knowledge-management-verify\.sql/);
   assert.match(workflow, /npm run build/);
   assert.match(workflow, /npm start -- --hostname 127\.0\.0\.1 --port 3100/);
@@ -43,6 +50,21 @@ test("R1 MVP proof prefers the current server-only Supabase secret key", () => {
   assert.match(workflow, /SUPABASE_SERVICE_ROLE_KEY=\$SERVER_KEY/);
   assert.doesNotMatch(workflow, /NEXT_PUBLIC_SUPABASE_SECRET/);
   assert.doesNotMatch(workflow, /NEXT_PUBLIC_SUPABASE_SERVICE_ROLE/);
+});
+
+test("server role table privileges are explicit and gated on every migration replay", () => {
+  assert.match(serverRoleMigration, /grant usage on schema public to service_role/i);
+  assert.match(serverRoleMigration, /grant select, insert, update, delete on all tables in schema public to service_role/i);
+  assert.match(serverRoleMigration, /grant usage, select, update on all sequences in schema public to service_role/i);
+  assert.match(serverRoleMigration, /alter default privileges in schema public[\s\S]*grant select, insert, update, delete on tables to service_role/i);
+  assert.match(serverRoleMigration, /alter default privileges in schema public[\s\S]*grant usage, select, update on sequences to service_role/i);
+  assert.doesNotMatch(serverRoleMigration, /grant .* on .* to (anon|authenticated)/i);
+  assert.doesNotMatch(serverRoleMigration, /grant execute on all functions/i);
+
+  assert.match(serverRoleVerify, /has_schema_privilege\('service_role', 'public', 'USAGE'\)/);
+  assert.match(serverRoleVerify, /has_table_privilege\('service_role'/);
+  assert.match(serverRoleVerify, /has_sequence_privilege\('service_role'/);
+  assert.match(ciWorkflow, /scripts\/server-role-privileges-verify\.sql/);
 });
 
 test("R1 MVP runtime proof exercises the roadmap core loop and management surfaces", () => {
