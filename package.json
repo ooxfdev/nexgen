@@ -20,6 +20,7 @@
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "verify:external": "node --env-file=.env.local scripts/verify-external-config.mjs",
     "check:env-isolation": "node scripts/check-environment-isolation.mjs",
+    "check:production-cutover-preflight": "node scripts/check-production-cutover-preflight.mjs",
     "check:runtime-isolation": "node scripts/check-runtime-isolation.mjs",
     "check:i18n": "node scripts/check-i18n-strings.mjs",
     "check:design": "node scripts/check-design-system.mjs",
