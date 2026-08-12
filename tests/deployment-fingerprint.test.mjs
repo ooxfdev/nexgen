@@ -61,3 +61,14 @@ test('Supabase project ref extraction accepts canonical project URLs only', () =
   assert.equal(fingerprint.getSupabaseProjectRefFromUrl('ftp://abc.supabase.co'), null);
   assert.equal(fingerprint.getSupabaseProjectRefFromUrl('not-a-url'), null);
 });
+
+test('health route publishes the non-secret deployment fingerprint', () => {
+  const route = fs.readFileSync(
+    new URL('../src/app/api/health/route.ts', import.meta.url),
+    'utf8'
+  );
+
+  assert.match(route, /getDeploymentFingerprint/);
+  assert.match(route, /deployment:\s*getDeploymentFingerprint\(\)/);
+  assert.doesNotMatch(route, /SERVICE_ROLE|BOT_TOKEN|SESSION_SECRET|CLIENT_SECRET/);
+});
