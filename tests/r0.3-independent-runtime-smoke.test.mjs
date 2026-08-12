@@ -100,7 +100,7 @@ test("independent runtime smoke verifies both approved environment fingerprints,
   assert.equal(result.production.environment, "production");
   assert.equal(result.production.supabaseProjectRef, "jryvaktzkforuxwmbfbg");
   assert.equal(result.production.oidcCallbackOrigin, productionAppUrl);
-  assert.equal(calls.length, 10);
+  assert.equal(calls.length, 12);
 });
 
 test("runtime smoke rejects Production wired to the wrong Supabase project", async () => {
