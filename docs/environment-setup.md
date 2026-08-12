@@ -51,6 +51,22 @@ Before accepting broader public traffic while hosted QA and Production still sha
 
 When budget allows, restore the roadmap target by adding a dedicated cloud Staging environment separate from Production.
 
+## Isolation verification guard
+
+Once dedicated Staging and Production resources exist, verify their public identifiers before treating R0.3 as complete:
+
+```bash
+NEXGEN_STAGING_APP_URL=https://staging.example.com \
+NEXGEN_PRODUCTION_APP_URL=https://example.com \
+NEXGEN_STAGING_SUPABASE_URL=https://staging-ref.supabase.co \
+NEXGEN_PRODUCTION_SUPABASE_URL=https://production-ref.supabase.co \
+npm run check:env-isolation
+```
+
+The guard fails if Staging and Production share the same application origin or Supabase project ref. It consumes and prints only public URLs/project refs; it does not require secrets.
+
+See `docs/r0.3-environment-isolation-verification.md` for the completion boundary and negative-path behavior.
+
 ## Required environment variables
 
 See `.env.example`.
