@@ -1,0 +1,53 @@
+name: R0.3 Independent Runtime Smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      staging_app_url:
+        description: Public Staging application URL to verify
+        required: true
+        type: string
+      production_app_url:
+        description: Public Production application URL to verify after cutover
+        required: true
+        default: https://nexgen-r0-preview.vercel.app
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r0.3-independent-runtime-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Independent Staging and Production Runtime Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify independent runtime boundaries
+        run: npm run check:r0.3-runtime-smoke
+        env:
+          NEXGEN_STAGING_APP_URL: ${{ inputs.staging_app_url }}
+          NEXGEN_PRODUCTION_APP_URL: ${{ inputs.production_app_url }}
+
+      - name: Record non-destructive evidence boundary
+        shell: bash
+        run: |
+          {
+            echo "## R0.3 independent runtime smoke"
+            echo
+            echo "- Health deployment fingerprints verified for Staging and Production."
+            echo "- Telegram OIDC start redirect verified."
+            echo "- Unauthenticated admin and membership requests denied."
+            echo "- Cross-origin membership and Mini App mutations rejected before authenticated work."
+            echo "- No service-role key, Telegram token, session secret or OAuth client secret was consumed by this workflow."
+            echo "- No deployment, environment-variable write, database migration or authenticated data mutation was performed."
+          } >> "$GITHUB_STEP_SUMMARY"
