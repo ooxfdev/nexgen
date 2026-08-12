@@ -1,0 +1,123 @@
+name: R1 MVP Stabilization Proof
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexgen-r1-mvp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mvp-proof:
+    name: R1 Core Loop and Knowledge Management
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP_ENV: development
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3100
+      R1_MVP_APP_URL: http://127.0.0.1:3100
+      NEXGEN_SESSION_SECRET: r1-mvp-proof-session-secret-0123456789abcdef0123456789abcdef
+      NEXGEN_SESSION_MAX_AGE_SECONDS: "3600"
+      TELEGRAM_AUTH_MAX_AGE_SECONDS: "900"
+      TELEGRAM_MEMBERSHIP_CACHE_SECONDS: "86400"
+      TELEGRAM_BOT_TOKEN: r1-mvp-proof-local-token
+      TELEGRAM_COMMUNITY_CHAT_ID: r1-mvp-proof-local-chat
+      TELEGRAM_OIDC_CLIENT_ID: r1-mvp-proof-local-client
+      TELEGRAM_OIDC_CLIENT_SECRET: r1-mvp-proof-local-client-secret
+      NEXT_PUBLIC_TELEGRAM_BOT_USERNAME: r1_mvp_proof_bot
+      LOG_LEVEL: warn
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - uses: supabase/setup-cli@v2
+        with:
+          version: 2.113.0
+          github-token: ${{ github.token }}
+
+      - name: Start fresh local Supabase stack and apply migrations
+        run: supabase start
+
+      - name: Replay migrations from empty state
+        run: supabase db reset --local --no-seed
+
+      - name: Re-verify Knowledge management privacy and audit boundary
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/knowledge-management-verify.sql
+
+      - name: Seed isolated runtime actors and Resource
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/r1-mvp-runtime-setup.sql
+
+      - name: Export local Supabase application configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          test -n "${API_URL:-}"
+          test -n "${SERVICE_ROLE_KEY:-}"
+          if [ -n "${PUBLISHABLE_KEY:-}" ]; then
+            PUBLIC_KEY="$PUBLISHABLE_KEY"
+          else
+            PUBLIC_KEY="${ANON_KEY:-}"
+          fi
+          test -n "$PUBLIC_KEY"
+          echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLIC_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+
+      - name: Build production application
+        run: npm run build
+
+      - name: Start isolated Nexgen application
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm start -- --hostname 127.0.0.1 --port 3100 > /tmp/nexgen-r1-mvp.log 2>&1 &
+          echo $! > /tmp/nexgen-r1-mvp.pid
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3100/api/health > /dev/null; then
+              exit 0
+            fi
+            if ! kill -0 "$(cat /tmp/nexgen-r1-mvp.pid)" 2>/dev/null; then
+              cat /tmp/nexgen-r1-mvp.log
+              exit 1
+            fi
+            sleep 1
+          done
+          cat /tmp/nexgen-r1-mvp.log
+          exit 1
+
+      - name: Verify R1 member and admin core loop through runtime HTTP boundaries
+        run: node scripts/r1-mvp-runtime-proof.mjs
+
+      - name: Print Nexgen runtime log on failure
+        if: failure()
+        run: cat /tmp/nexgen-r1-mvp.log || true
+
+      - name: Stop isolated Nexgen application
+        if: always()
+        run: |
+          if [ -f /tmp/nexgen-r1-mvp.pid ]; then
+            kill "$(cat /tmp/nexgen-r1-mvp.pid)" 2>/dev/null || true
+          fi
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup || true
