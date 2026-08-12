@@ -27,6 +27,22 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Add explicit non-secret Preview defaults
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          set +x
+          curl --fail --silent --show-error \
+            --request POST \
+            --url "https://api.vercel.com/v10/projects/$VERCEL_PROJECT_ID/env?teamId=$VERCEL_ORG_ID" \
+            --header "Authorization: Bearer $VERCEL_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data '[{"key":"NEXGEN_SESSION_MAX_AGE_SECONDS","value":"604800","type":"sensitive","target":["preview"]},{"key":"LOG_LEVEL","value":"info","type":"sensitive","target":["preview"]}]' \
+            >/dev/null
+          echo 'Added explicit Preview-only defaults for session max age and log level.'
+
       - name: Fetch Vercel environment metadata only
         shell: bash
         env:
