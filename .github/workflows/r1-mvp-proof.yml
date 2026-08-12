@@ -55,6 +55,11 @@ jobs:
       - name: Replay migrations from empty state
         run: supabase db reset --local --no-seed
 
+      - name: Verify server role database privileges
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/server-role-privileges-verify.sql
+
       - name: Re-verify Knowledge management privacy and audit boundary
         env:
           PGPASSWORD: postgres
