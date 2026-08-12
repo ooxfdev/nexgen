@@ -79,6 +79,38 @@ test("reading progress saves are serialized and coalesce to the latest queued pa
   assert.deepEqual(states, [{ status: "saved", page: 4 }]);
 });
 
+test("superseding an in-flight page suppresses stale saved state until the new page is enqueued", async () => {
+  const calls = [];
+  const pending = [];
+  const states = [];
+  const queue = createReadingProgressSaveQueue({
+    save(page) {
+      calls.push(page);
+      const request = deferred();
+      pending.push(request);
+      return request.promise;
+    },
+    onState(state) {
+      states.push(state);
+    }
+  });
+
+  queue.enqueue(2);
+  queue.supersede(3);
+  pending[0].resolve();
+  await nextTurn();
+
+  assert.deepEqual(calls, [2]);
+  assert.deepEqual(states, []);
+
+  queue.enqueue(3);
+  assert.deepEqual(calls, [2, 3]);
+  pending[1].resolve();
+  await nextTurn();
+
+  assert.deepEqual(states, [{ status: "saved", page: 3 }]);
+});
+
 test("a stale failed save does not surface an error when a newer page is queued", async () => {
   const calls = [];
   const pending = [];
@@ -103,6 +135,37 @@ test("a stale failed save does not surface an error when a newer page is queued"
   assert.deepEqual(calls, [5, 6]);
   assert.deepEqual(states, []);
 
+  pending[1].resolve();
+  await nextTurn();
+
+  assert.deepEqual(states, [{ status: "saved", page: 6 }]);
+});
+
+test("a superseded failed save does not surface an error before the new debounce fires", async () => {
+  const calls = [];
+  const pending = [];
+  const states = [];
+  const queue = createReadingProgressSaveQueue({
+    save(page) {
+      calls.push(page);
+      const request = deferred();
+      pending.push(request);
+      return request.promise;
+    },
+    onState(state) {
+      states.push(state);
+    }
+  });
+
+  queue.enqueue(5);
+  queue.supersede(6);
+  pending[0].reject(new Error("temporary failure"));
+  await nextTurn();
+
+  assert.deepEqual(calls, [5]);
+  assert.deepEqual(states, []);
+
+  queue.enqueue(6);
   pending[1].resolve();
   await nextTurn();
 
