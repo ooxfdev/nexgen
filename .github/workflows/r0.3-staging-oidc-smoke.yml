@@ -1,0 +1,78 @@
+name: R0.3 Staging Telegram OIDC Smoke
+
+on:
+  push:
+    branches:
+      - ops/r0.3-staging-stable-alias
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    env:
+      DEPLOYMENT_URL: https://nexgen-r0-preview-j78f7gwq6-oxfdev.vercel.app
+      EXPECTED_CLIENT_ID: '8984287095'
+      EXPECTED_REDIRECT_URI: https://nexgen-r0-staging.vercel.app/api/auth/telegram/oidc/callback
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify Telegram OIDC start redirect through protected Preview
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          npx vercel@58.1.0 curl /api/auth/telegram/oidc/start \
+            --deployment "$DEPLOYMENT_URL" \
+            --token="$VERCEL_TOKEN" \
+            -- --dump-header "$RUNNER_TEMP/headers.txt" --output /dev/null --silent --show-error --max-redirs 0
+
+          HEADER_FILE="$RUNNER_TEMP/headers.txt" EXPECTED_CLIENT_ID="$EXPECTED_CLIENT_ID" EXPECTED_REDIRECT_URI="$EXPECTED_REDIRECT_URI" node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+
+          const raw = fs.readFileSync(process.env.HEADER_FILE, 'utf8');
+          const blocks = raw.trim().split(/\r?\n\r?\n/).filter(Boolean);
+          const block = blocks.at(-1) ?? '';
+          const statusLine = block.split(/\r?\n/, 1)[0] ?? '';
+          const locationMatch = block.match(/^location:\s*(.+)$/im);
+          if (!/^HTTP\/\S+\s+30[2378]\b/i.test(statusLine)) {
+            throw new Error(`Expected redirect status, got: ${statusLine || 'missing'}`);
+          }
+          if (!locationMatch) throw new Error('Missing Location header');
+
+          const location = new URL(locationMatch[1].trim());
+          const expectedProvider = 'https://oauth.telegram.org/auth';
+          if (`${location.origin}${location.pathname}` !== expectedProvider) {
+            throw new Error(`Unexpected provider redirect: ${location.origin}${location.pathname}`);
+          }
+          if (location.searchParams.get('client_id') !== process.env.EXPECTED_CLIENT_ID) {
+            throw new Error('Telegram OIDC client_id does not match Staging client');
+          }
+          if (location.searchParams.get('redirect_uri') !== process.env.EXPECTED_REDIRECT_URI) {
+            throw new Error('Telegram OIDC redirect_uri does not match stable Staging callback');
+          }
+          if (location.searchParams.get('response_type') !== 'code') throw new Error('Unexpected response_type');
+          if (location.searchParams.get('scope') !== 'openid profile') throw new Error('Unexpected OIDC scope');
+          if (location.searchParams.get('code_challenge_method') !== 'S256') throw new Error('PKCE S256 missing');
+          for (const key of ['state', 'nonce', 'code_challenge']) {
+            if (!location.searchParams.get(key)) throw new Error(`Missing ${key}`);
+          }
+
+          console.log('OIDC_START_STATUS=PASS');
+          console.log('OIDC_PROVIDER=https://oauth.telegram.org/auth');
+          console.log(`OIDC_CLIENT_ID=${process.env.EXPECTED_CLIENT_ID}`);
+          console.log(`OIDC_REDIRECT_URI=${process.env.EXPECTED_REDIRECT_URI}`);
+          console.log('OIDC_PKCE=S256');
+          NODE
+
+      - name: Cleanup temporary headers
+        if: always()
+        run: rm -f "$RUNNER_TEMP/headers.txt"
