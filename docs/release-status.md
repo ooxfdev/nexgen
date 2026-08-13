@@ -5,14 +5,23 @@
 **R0 — FOUNDATION**  
 State: **IN_PROGRESS**
 
+R0 remains the formal current release because R0.3 now has distinct hosted Staging and Production data/storage projects, but the Production runtime cutover, credential-isolation verification and final independent smoke are not complete yet.
+
+## Controlled Parallel Release
+
+**R1 — KNOWLEDGE**  
+State: **COMPLETE ON `develop` / MVP EXIT GATE PASSED / NOT PROMOTED**
+
+The owner explicitly authorized controlled-parallel R1 development while the R0.3 hosted-isolation dependency remained pending. R1 implementation and exit validation are complete on `develop`, but R1 is not promoted to `main` or Production while R0.3 is unresolved. R2 has not started.
+
 ## Current Part Status
 
 | Part | Status | Notes |
 |---|---|---|
 | R0.1 Repository Audit | COMPLETE | New-repo assessment documented |
 | R0.2 Architecture Foundation | COMPLETE | Modular Monolith docs/ADRs present; module-boundary guard and promoted production build verified |
-| R0.3 Environment Isolation | IN_PROGRESS / bootstrap Production validated | Production runtime/configuration and protected smoke are validated; dedicated Staging/Production data isolation remains pending |
-| R0.4 Database Foundation | DEVELOPMENT VERIFIED | Four versioned migrations applied; RLS/security advisors verified in Development |
+| R0.3 Environment Isolation | IN_PROGRESS / isolated hosted topology provisioned | Dedicated Staging and Production data/storage projects now exist and topology proof passes; Production runtime/secret cutover and independent final smoke remain |
+| R0.4 Database Foundation | COMPLETE | Fresh migration replay is continuously verified; server-role runtime privileges, RLS and browser privilege boundaries are reproducible from migrations |
 | R0.5 Telegram Identity | COMPLETE | Telegram OIDC login + real Member / Non-member / Join / Leave E2E verified against Development |
 | R0.6 Permission Engine | COMPLETE | Central request permission guard + live Member 403 / unauthenticated 401 smoke + Development role/privilege validation |
 | R0.7 Internationalization Foundation | COMPLETE | English-first locale architecture, normalized international preferences, Intl formatting, public-string guard, hosted TypeScript/build + Preview runtime smoke verified |
@@ -21,7 +30,24 @@ State: **IN_PROGRESS**
 | R0.10 Feature Flags | COMPLETE | Typed definitions, server-only DB adapter, admin/internal beta and deterministic user/percentage rollout verified by hosted CI and Staging |
 | R0.11 Observability | COMPLETE | Correlated structured request telemetry, recursive secret redaction, slow/failure events, health check and protected Production runtime proof verified |
 | R0.12 Security Baseline | COMPLETE | Executable crypto/tamper tests, OIDC/login-CSRF hardening, cross-site mutation rejection, hosted Staging proof, live RLS and zero Security Advisor findings |
-| R0.13 Backup / Recovery | COMPLETE | Repeatable isolated recreate-from-empty workflow, DB/RLS/privilege verification, 69/69 tests, production build and recovered health smoke passed |
+| R0.13 Backup / Recovery | COMPLETE | Repeatable isolated recreate-from-empty workflow, DB/RLS/privilege verification, tests, production build and recovered health smoke passed |
+
+## Controlled Parallel R1 Status
+
+| Part | Status | Notes |
+|---|---|---|
+| R1.1 Resource Model | COMPLETE | Generic Resource model, taxonomy, rights/status/visibility contracts and permission-safe persistence |
+| R1.2 Library UI | COMPLETE | Responsive Library, Resource details, filters/sort and required loading/empty/error/no-result states |
+| R1.3 Private PDF Reader | COMPLETE | Private bucket, entitlement boundary, short-lived access contract, Reader shell and direct-access denial proof |
+| R1.4 Reading Progress | COMPLETE | User-scoped current page/total/progress/last-read state and Continue Reading |
+| R1.5 Read Later | COMPLETE | User-scoped unread/reading/completed/archived workflow with privacy proof |
+| R1.6 Favorites | COMPLETE | User-scoped Favorites with RLS/browser-privilege proof |
+| R1.7 Collections | COMPLETE | Private/unlisted/public Collections, Resource grouping and ownership/privacy proof |
+| R1.8 Resource Submission | COMPLETE | Member submit/revise plus reviewer approve/reject/needs-changes state machine and proof |
+| R1.9 Universal Search V1 | COMPLETE | Permission-safe search, filters/pagination and no private-data leakage proof |
+| R1.10 Rights / Attribution | COMPLETE | Publication requires rights/source verification metadata with dedicated proof |
+| R1.11 Knowledge Analytics | COMPLETE | Privacy-preserving search/open/save/completion/category/broken-link analytics and reviewer workflow |
+| R1 Exit Criteria / MVP Stabilization | COMPLETE ON `develop` | Fresh-DB production-build HTTP core loop, management, negative authorization, regression proofs and develop Staging candidate all passed |
 
 ## R0 Exit Criteria
 
@@ -29,7 +55,25 @@ R0 must **not** be marked COMPLETE yet.
 
 Remaining Foundation blocker:
 
-- The zero-cost bootstrap topology uses local/CI Development and the existing Nexgen cloud data project for hosted QA and bootstrap Production. Production runtime configuration is now validated, but R0.3 still lacks a dedicated cloud Staging data environment separate from Production data/storage.
+- The zero-cost topology now has local/CI Development, hosted Staging on `pyhuahwdjinzeigrjkeo`, and dedicated hosted Production on `jryvaktzkforuxwmbfbg`. The public topology guard passes, but the Vercel Production runtime still requires the matching Production Supabase credential cutover plus independent post-cutover runtime/security smoke before R0.3 can close.
+
+## R1 Exit Criteria / MVP validation — 2026-08-12
+
+- R1.1–R1.11 are integrated on `develop`.
+- PR #43 completed the missing authorized Knowledge-management surface for published/archived Resource metadata and Resource categories using centralized `knowledge.review`, server-derived actor identity, same-origin enforcement, rate limiting, service-role-only RPCs and audit-log before/after evidence.
+- PR #45 added a fresh-database, production-build runtime proof for the integrated R1 core loop. The proof uses isolated normal Member/Admin/Moderator records, the real Nexgen HMAC session contract and real HTTP/page boundaries; it does not add a production-reachable test-auth or Telegram-membership bypass.
+- The runtime proof covers anonymous auth gating without protected Resource leakage, Library Search, Universal Search, Resource open, private-PDF Reader shell, Favorite, Read Later, Reading Progress / Continue Reading, Collection creation and Resource grouping, Resource submission, Member review denial, Admin review/approval, Member management denial, published Resource metadata management, and category create/update.
+- The runtime proof also confirms cross-site browser mutation is rejected before exercising same-origin mutations.
+- Private-PDF signed-URL issuance is deliberately not faked because that route forces a live Telegram entitlement recheck. R1.3 private-PDF security evidence plus the R0.5 real Telegram Member / Non-member / Join / Leave E2E remain authoritative for that boundary.
+- Runtime validation exposed a migration reproducibility gap: a fresh database could apply successfully while PostgreSQL `service_role` lacked ordinary table privileges. Migration `202608120002_server_role_table_privileges.sql` now makes server schema/table/sequence privileges and future default privileges explicit without granting protected browser roles or blanket function execution.
+- Standard Nexgen Migration Replay now verifies the positive server-role database privilege boundary on every PR; recovery verification checks the same invariant independently.
+- PR #45 exact head `d8f5b5fc3417950efe9e6d1928b14b065b4ea237` passed Nexgen CI/CD, Application Quality, Migration Replay, server-role privilege verification, Critical Gate, Pull Request Preview, R1.8, R1.9, R1.10, R1.11, R1 Exit Stabilization and R1 MVP Stabilization Proof before merge.
+- Squash merge commit `c3ebdb1696d870a108dee5a7067c3f1d3c394537` then passed the post-merge R1.8, R1.9, R1.10, R1.11, R1 Exit Stabilization and R1 MVP Stabilization proofs again.
+- Post-merge Nexgen CI/CD run `31552643610` passed Application Quality, fresh Migration Replay, server-role and R1 privacy boundaries, Critical Gate and Staging Deployment. Production Deployment was skipped as required for `develop`.
+- Post-merge R1 MVP Stabilization run `31552643639` passed fresh migration replay, server-role verification, Knowledge-management adversarial proof, isolated runtime fixtures, production build/application startup and the complete runtime HTTP core loop.
+- Repository issue search found no open issue matching P0, P1, access-control or security at this exit review; dedicated access-control/privacy proofs are green.
+
+R1 therefore satisfies its roadmap exit criteria on `develop` and the **MVP development gate is PASSED**. This is not a Production promotion: `main` remains untouched by R1 and the product must not be described as Production MVP until R0.3 runtime cutover and isolated Staging/Production smoke are closed and the controlled promotion path is executed.
 
 ## R0.2 architecture validation — 2026-08-10
 
@@ -53,7 +97,30 @@ R0.2 is **COMPLETE** because the required architecture deliverables exist and th
 - Sensitive credential values were not exported into logs or documentation. This proof establishes key presence and runtime configuration parsing; it does not claim independent provider-API validity of sensitive credentials beyond normal application/runtime behavior.
 - Supabase Branching was evaluated as a possible isolation workaround but was quoted at `$0.01344/hour`, so no paid branch was created.
 
-R0.3 remains **IN_PROGRESS** because the roadmap's dedicated Staging/Production data isolation exit condition is still not met. See `docs/r0.3-bootstrap-production-proof.md`.
+This remains historical bootstrap evidence. The shared-data provisioning gap described by that proof was superseded on 2026-08-12 by the isolated hosted topology below; R0.3 still remains **IN_PROGRESS** until the new Production runtime cutover and independent smoke are complete. See `docs/r0.3-bootstrap-production-proof.md`.
+
+## R0.3 isolated hosted topology provisioning — 2026-08-12
+
+- An unrelated, unused Free-plan Supabase project was paused with owner authorization to free an active-project slot; no project was deleted and no paid branch was created.
+- Dedicated `Nexgen Production` was created in Singapore with project ref `jryvaktzkforuxwmbfbg` while hosted Staging remains isolated on `Nexgen Development` project ref `pyhuahwdjinzeigrjkeo`.
+- Production was initialized only from the four R0 migrations currently promoted on `main`; R1 migrations were deliberately not applied to Production.
+- Production Supabase Security Advisor returned zero findings after the R0 migration set.
+- Hosted Staging was reconciled to `develop` and now carries the complete 16-migration R0+R1 schema history, including `202608120002_server_role_table_privileges.sql`.
+- The real public topology passed `npm run check:env-isolation`: Staging and Production application origins differ and their Supabase project refs differ.
+- The latest `develop` Staging runtime fingerprint reports environment `staging` and project ref `pyhuahwdjinzeigrjkeo`.
+- The existing Production deployment predates the public runtime fingerprint and has not yet been cut over to the new Production Supabase credential set.
+- The new Production `SUPABASE_SERVICE_ROLE_KEY` is intentionally treated as an operator-controlled server secret and must not be committed, logged, passed through public workflow inputs or copied from Staging.
+
+The hosted provisioning blocker is therefore removed, but R0.3 remains **IN_PROGRESS** pending the Production Vercel credential cutover, exact post-cutover deployment, runtime fingerprint verification and independent health/auth/membership/authorization/origin-security smoke. See `docs/r0.3-isolated-hosted-topology-proof.md` and `docs/r0.3-environment-isolation-verification.md`.
+
+## R0.4 database validation — 2026-08-12
+
+- Fresh Supabase migration replay is part of the standard Nexgen CI Critical Gate and recreates the database from migrations without seed dependence.
+- Migration `202608120002_server_role_table_privileges.sql` makes the custom-session server runtime privilege boundary reproducible: `service_role` has schema usage, table CRUD and required sequence privileges, while `anon`/`authenticated` remain denied protected tables.
+- `scripts/server-role-privileges-verify.sql` is executed in standard Migration Replay and R1 MVP stabilization; `scripts/recovery-verify.sql` independently checks the same positive server boundary.
+- Post-merge run `31552643610` recreated the integrated database from empty state and passed server-role plus private PDF, Reading Progress, Read Later, Favorites and Collections database boundary proofs.
+
+R0.4 is **COMPLETE** because a fresh environment can recreate the database entirely from migrations and the resulting database is usable by the authorized Nexgen server boundary while preserving browser isolation.
 
 ## R0.9 hosted validation — 2026-08-10
 
@@ -63,7 +130,7 @@ R0.3 remains **IN_PROGRESS** because the roadmap's dedicated Staging/Production 
 - A failing production-build run proved the negative path: `Critical Gate` failed and Production Deployment was skipped.
 - A passing `main` run proved the positive path: `Critical Gate` passed, Vercel linked/pulled configuration, built the exact Production artifact and deployed it successfully; Vercel reported Production `READY` and `/api/health` returned HTTP 200.
 - Real PR #1 from `ci/r09-hosted-proof` to `develop` passed `Critical Gate` and Pull Request Preview; Vercel created a READY Preview deployment.
-- The PR was merged to `develop`; the resulting push passed Application Quality, Migration Replay, Critical Gate and Staging Deployment. The Vercel Staging candidate was READY and `/api/health` returned HTTP 200.
+- The PR was merged to `develop`; the resulting push passed Application Quality, Migration Replay, `Critical Gate` and Staging Deployment. The Vercel Staging candidate was READY and `/api/health` returned HTTP 200.
 - Vercel automatic Git deployments remain disabled, so the workflow gate remains the deployment authority.
 
 R0.9 is **COMPLETE** because the roadmap exit condition is proven: failed critical checks block Production. Repository branch rules requiring `Critical Gate` remain recommended defense-in-depth hardening, not an R0.9 exit blocker.
@@ -120,7 +187,8 @@ R0.12 is **COMPLETE** because the reviewed R0 surface has no unresolved P0 secur
 - The local Supabase environment was destroyed after the proof; no Production or hosted QA database was modified.
 - The workflow remains available through `workflow_dispatch` so the recreate drill can be repeated before risky migrations or during recovery exercises.
 - Interactive live Telegram login/membership remains an operator post-recovery smoke because it requires a real Telegram user; the cryptographic/session contracts run in the automated recovery drill and the hosted Member / Non-member / Join / Leave path was already established in R0.5.
+- Recovery verification has since been expanded to assert the positive server-role table/sequence privilege invariant in addition to browser-denial checks.
 
 R0.13 is **COMPLETE** because the roadmap-required non-production recreate workflow has been executed successfully and the database, storage, migration and disaster-recovery strategies are documented.
 
-R0 Foundation overall remains **IN_PROGRESS** until all Foundation exit criteria pass.
+R0 Foundation overall remains **IN_PROGRESS** until all Foundation exit criteria pass. R1 Knowledge is complete on `develop` under controlled parallel authorization but remains unpromoted until the Foundation isolation blocker is resolved.

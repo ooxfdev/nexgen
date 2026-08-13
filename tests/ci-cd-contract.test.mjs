@@ -10,6 +10,31 @@ test('critical gate depends on application and migration validation', () => {
   assert.match(workflow, /needs: \[quality, migrations\]/);
 });
 
+test('production release governance runs for main pushes and PRs targeting main', () => {
+  const quality = workflow.slice(
+    workflow.indexOf('  quality:'),
+    workflow.indexOf('  migrations:')
+  );
+  assert.match(quality, /name: Production release governance/);
+  assert.match(
+    quality,
+    /github\.ref == 'refs\/heads\/main' \|\| github\.base_ref == 'main'/
+  );
+  assert.match(quality, /npm run check:production-release/);
+});
+
+test('production release governance stays inside quality so failure blocks the critical gate', () => {
+  const qualityStart = workflow.indexOf('  quality:');
+  const migrationsStart = workflow.indexOf('  migrations:');
+  const gateStart = workflow.indexOf('  gate:');
+  const governance = workflow.indexOf('name: Production release governance');
+
+  assert.ok(governance > qualityStart);
+  assert.ok(governance < migrationsStart);
+  assert.ok(gateStart > migrationsStart);
+  assert.match(workflow.slice(gateStart), /needs: \[quality, migrations\]/);
+});
+
 test('production deployment can only run after the critical gate', () => {
   const production = workflow.slice(workflow.indexOf('  production:'));
   assert.match(production, /needs: \[gate\]/);
