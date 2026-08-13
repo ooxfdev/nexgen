@@ -31,10 +31,10 @@ const r0Paths = [
 
 const r0ReleaseStatus = `
 **R0 — FOUNDATION**
-State: **IN_PROGRESS**
+State: **COMPLETE**
 **R1 — KNOWLEDGE**
 State: **COMPLETE ON \`develop\` / MVP EXIT GATE PASSED / NOT PROMOTED**
-R0 must **not** be marked COMPLETE yet.
+R0 is **COMPLETE**.
 `;
 
 test("current Production manifest pins R0 main to the exact promoted migration set", () => {
