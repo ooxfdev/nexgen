@@ -1,0 +1,46 @@
+name: R0.3 Vercel Target Diagnostic
+
+on:
+  push:
+    branches:
+      - ops/r0.3-env-metadata-audit-20260813
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    env:
+      VERCEL_ORG_ID: team_tMixOfNAIFQ5k6iWEu3mnirq
+      VERCEL_PROJECT_ID: prj_g58YkhFl5TvVtYWQSlKdEBeeeDia
+    steps:
+      - name: Inspect only target scopes for missing Preview keys
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          FILE="$RUNNER_TEMP/vercel-env-metadata.json"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v10/projects/$VERCEL_PROJECT_ID/env?teamId=$VERCEL_ORG_ID" \
+            > "$FILE"
+          ENV_FILE="$FILE" node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const payload = JSON.parse(fs.readFileSync(process.env.ENV_FILE, 'utf8'));
+          const envs = Array.isArray(payload?.envs) ? payload.envs : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : [];
+          for (const key of ['SUPABASE_SERVICE_ROLE_KEY','TELEGRAM_BOT_TOKEN']) {
+            const rows = envs.filter((row) => row?.key === key);
+            console.log(`${key} record_count=${rows.length}`);
+            rows.forEach((row, i) => {
+              const targets = Array.isArray(row?.target) ? row.target : typeof row?.target === 'string' ? [row.target] : [];
+              console.log(`${key} record_${i+1}_targets=${targets.length ? targets.join(',') : 'none'} type=${row?.type ?? 'none'}`);
+            });
+          }
+          NODE
+          rm -f "$FILE"
