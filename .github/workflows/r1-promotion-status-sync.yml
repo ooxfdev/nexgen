@@ -1,0 +1,73 @@
+name: R1 Promotion Status Sync
+
+on:
+  push:
+    branches:
+      - r1-production-promotion-20260813
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    if: "${{ github.event.head_commit.message != 'docs: mark R1 Production promotion stabilizing' }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: r1-production-promotion-20260813
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Update release status for controlled R1 promotion
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+
+          const file = 'docs/release-status.md';
+          let text = fs.readFileSync(file, 'utf8');
+
+          function replaceExact(before, after, label) {
+            if (!text.includes(before)) throw new Error(`Missing expected release-status block: ${label}`);
+            text = text.replace(before, after);
+          }
+
+          replaceExact(
+            'State: **COMPLETE ON `develop` / MVP EXIT GATE PASSED / NOT PROMOTED**',
+            'State: **STABILIZING**',
+            'R1 release state'
+          );
+
+          replaceExact(
+            'The owner explicitly authorized controlled-parallel R1 development while R0.3 was pending. R1 implementation and exit validation are complete on `develop`, but R1 remains **NOT PROMOTED** to `main` or Production. R0 Production stays locked until the separate controlled R1 promotion and stabilization path is executed. R2 has not started.',
+            'R1 implementation and exit validation remain complete on `develop`. Controlled Production promotion was explicitly authorized on 2026-08-13. The reconciled R1 candidate is **STABILIZING** and is not Production COMPLETE until the exact Production database/application cutover and post-promotion verification pass. R2 has not started.',
+            'R1 current promotion summary'
+          );
+
+          replaceExact(
+            'R1 therefore satisfies its roadmap exit criteria on `develop` and the **MVP development gate is PASSED**. This is not a Production promotion: `main` remains R0-only and R1 is **NOT PROMOTED**. R0.3 runtime cutover and isolated Staging/Production smoke are now closed; the product must not be described as the R1 Production MVP until the separate controlled R1 promotion and stabilization path is executed.',
+            'R1 therefore satisfies its roadmap exit criteria on `develop` and the **MVP development gate is PASSED**. Controlled Production promotion is now authorized and the reconciled candidate is **STABILIZING**. This is still not a claim of R1 Production completion: final status waits for the exact Production schema/application cutover, independent runtime/security smoke and stabilization. R2 remains blocked until those gates close.',
+            'R1 exit summary'
+          );
+
+          const marker = '## R1 Exit Criteria / MVP validation — 2026-08-12';
+          if (!text.includes(marker)) throw new Error('Missing R1 exit marker');
+          const promotion = `## R1 Production promotion preflight — 2026-08-13\n\n- The owner explicitly authorized controlled R1 Production promotion after R0/R0.3 closed.\n- Production source \`main\` was verified at R0 COMPLETE commit \`85ffe583598d8c84fb3f6f60d560cc623e41e298\`; R1 remained isolated on \`develop\` at \`ec0fd6c231f6df50a0fa90193465add9eab67843\`.\n- Exact \`develop\` passed Nexgen CI/CD run \`31619134914\`, R1 Exit Stabilization Proof run \`31619134907\` and R1 MVP Stabilization Proof run \`31619134899\`.\n- Hosted Staging carries the complete 16-migration R0+R1 history while Production still carries exactly the four R0 migrations before schema promotion.\n- All 12 R1 migrations were reviewed for the promotion path: they are additive/rolling-compatible with the R0 application, preserve RLS/browser denial boundaries, and restrict privileged RPC execution to \`service_role\`.\n- Repository issue search found no open P0/P1/security/access-control/privacy issue at promotion preflight.\n- Reconciliation commit \`26134edefd950a18e822a37394fe237ea2693d74\` has both \`develop\` and current \`main\` as parents, preserving the R0 closure while carrying the validated R1 tree.\n- Production governance is moved deliberately to R1 \`promotion-approved\`, with an exact 16-migration allow-list and R2 Community paths blocked.\n- Promotion sequencing is schema-first only after the candidate passes main-target CI/R1 proofs: apply exact R1 migrations to isolated Production, verify database/security boundaries, then merge/deploy the exact application candidate and run post-promotion stabilization.\n\nR1 remains **STABILIZING** until the Production database/application cutover and independent post-promotion verification are complete. R2 has not started.\n\n`;
+          text = text.replace(marker, `${promotion}${marker}`);
+
+          fs.writeFileSync(file, text);
+          NODE
+
+      - name: Commit promotion status
+        run: |
+          set -euo pipefail
+          git config user.name "ooxfdev"
+          git config user.email "ooxf.dev@gmail.com"
+          git add docs/release-status.md
+          git commit -m "docs: mark R1 Production promotion stabilizing"
+          git push origin HEAD:r1-production-promotion-20260813
