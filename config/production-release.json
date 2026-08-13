@@ -16,9 +16,9 @@
   ],
   "requiredReleaseStatusFragments": [
     "**R0 — FOUNDATION**",
-    "State: **IN_PROGRESS**",
+    "State: **COMPLETE**",
     "**R1 — KNOWLEDGE**",
     "NOT PROMOTED",
-    "R0 must **not** be marked COMPLETE yet."
+    "R0 is **COMPLETE**."
   ]
 }
