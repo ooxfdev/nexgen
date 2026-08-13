@@ -10,9 +10,9 @@ R0 is the formal current Production release and is complete. R0.3 now has isolat
 ## Controlled Parallel Release
 
 **R1 — KNOWLEDGE**  
-State: **COMPLETE ON `develop` / MVP EXIT GATE PASSED / NOT PROMOTED**
+State: **STABILIZING**
 
-The owner explicitly authorized controlled-parallel R1 development while R0.3 was pending. R1 implementation and exit validation are complete on `develop`, but R1 remains **NOT PROMOTED** to `main` or Production. R0 Production stays locked until the separate controlled R1 promotion and stabilization path is executed. R2 has not started.
+R1 implementation and exit validation remain complete on `develop`. Controlled Production promotion was explicitly authorized on 2026-08-13. The reconciled R1 candidate is **STABILIZING** and is not Production COMPLETE until the exact Production database/application cutover and post-promotion verification pass. R2 has not started.
 
 ## Current Part Status
 
@@ -61,6 +61,20 @@ Foundation exit evidence:
 - Independent post-cutover smoke verified Production health/environment fingerprint, Telegram OIDC callback origin and PKCE, unauthenticated admin/membership denial, and cross-origin membership/Mini App rejection.
 - Protected Staging remained isolated after cutover and Production Supabase Security Advisor returned zero findings.
 
+## R1 Production promotion preflight — 2026-08-13
+
+- The owner explicitly authorized controlled R1 Production promotion after R0/R0.3 closed.
+- Production source `main` was verified at R0 COMPLETE commit `85ffe583598d8c84fb3f6f60d560cc623e41e298`; R1 remained isolated on `develop` at `ec0fd6c231f6df50a0fa90193465add9eab67843`.
+- Exact `develop` passed Nexgen CI/CD run `31619134914`, R1 Exit Stabilization Proof run `31619134907` and R1 MVP Stabilization Proof run `31619134899`.
+- Hosted Staging carries the complete 16-migration R0+R1 history while Production still carries exactly the four R0 migrations before schema promotion.
+- All 12 R1 migrations were reviewed for the promotion path: they are additive/rolling-compatible with the R0 application, preserve RLS/browser denial boundaries, and restrict privileged RPC execution to `service_role`.
+- Repository issue search found no open P0/P1/security/access-control/privacy issue at promotion preflight.
+- Reconciliation commit `26134edefd950a18e822a37394fe237ea2693d74` has both `develop` and current `main` as parents, preserving the R0 closure while carrying the validated R1 tree.
+- Production governance is moved deliberately to R1 `promotion-approved`, with an exact 16-migration allow-list and R2 Community paths blocked.
+- Promotion sequencing is schema-first only after the candidate passes main-target CI/R1 proofs: apply exact R1 migrations to isolated Production, verify database/security boundaries, then merge/deploy the exact application candidate and run post-promotion stabilization.
+
+R1 remains **STABILIZING** until the Production database/application cutover and independent post-promotion verification are complete. R2 has not started.
+
 ## R1 Exit Criteria / MVP validation — 2026-08-12
 
 - R1.1–R1.11 are integrated on `develop`.
@@ -77,7 +91,7 @@ Foundation exit evidence:
 - Post-merge R1 MVP Stabilization run `31552643639` passed fresh migration replay, server-role verification, Knowledge-management adversarial proof, isolated runtime fixtures, production build/application startup and the complete runtime HTTP core loop.
 - Repository issue search found no open issue matching P0, P1, access-control or security at this exit review; dedicated access-control/privacy proofs are green.
 
-R1 therefore satisfies its roadmap exit criteria on `develop` and the **MVP development gate is PASSED**. This is not a Production promotion: `main` remains R0-only and R1 is **NOT PROMOTED**. R0.3 runtime cutover and isolated Staging/Production smoke are now closed; the product must not be described as the R1 Production MVP until the separate controlled R1 promotion and stabilization path is executed.
+R1 therefore satisfies its roadmap exit criteria on `develop` and the **MVP development gate is PASSED**. Controlled Production promotion is now authorized and the reconciled candidate is **STABILIZING**. This is still not a claim of R1 Production completion: final status waits for the exact Production schema/application cutover, independent runtime/security smoke and stabilization. R2 remains blocked until those gates close.
 
 ## R0.2 architecture validation — 2026-08-10
 
