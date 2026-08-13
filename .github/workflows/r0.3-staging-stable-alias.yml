@@ -11,21 +11,50 @@ permissions:
 jobs:
   alias:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     environment: staging
+    env:
+      VERCEL_ORG_ID: team_tMixOfNAIFQ5k6iWEu3mnirq
+      VERCEL_PROJECT_ID: prj_g58YkhFl5TvVtYWQSlKdEBeeeDia
+      STAGING_ALIAS: https://nexgen-r0-staging.vercel.app
+      DEVELOP_SHA: ec0fd6c231f6df50a0fa90193465add9eab67843
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEVELOP_SHA }}
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Assign stable alias to latest verified Staging deployment
+      - name: Link Vercel project
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx vercel@58.1.0 link --yes --project nexgen-r0-preview --scope oxfdev --token="$VERCEL_TOKEN"
+
+      - name: Set Preview app origin to stable Staging alias
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           set -euo pipefail
-          npx vercel@58.1.0 alias set \
-            nexgen-r0-preview-hr5cbm4hb-oxfdev.vercel.app \
-            nexgen-r0-staging.vercel.app \
-            --scope oxfdev \
-            --token="$VERCEL_TOKEN"
-          echo 'STAGING_ALIAS=https://nexgen-r0-staging.vercel.app'
+          printf '%s\n' "$STAGING_ALIAS" | npx vercel@58.1.0 env update NEXT_PUBLIC_APP_URL preview --yes --sensitive --scope oxfdev --token="$VERCEL_TOKEN"
+
+      - name: Pull updated Preview configuration
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx vercel@58.1.0 pull --yes --environment=preview --token="$VERCEL_TOKEN"
+
+      - name: Build exact develop Staging candidate
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx vercel@58.1.0 build --token="$VERCEL_TOKEN"
+
+      - name: Deploy and assign stable Staging alias
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          DEPLOYMENT_URL="$(npx vercel@58.1.0 deploy --prebuilt --token="$VERCEL_TOKEN")"
+          npx vercel@58.1.0 alias set "$DEPLOYMENT_URL" nexgen-r0-staging.vercel.app --scope oxfdev --token="$VERCEL_TOKEN"
+          echo "Staging alias updated for exact develop commit $DEVELOP_SHA"
+          echo "STAGING_ALIAS=$STAGING_ALIAS"
