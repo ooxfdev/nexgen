@@ -1,0 +1,60 @@
+name: R0.3 Production Post-Cutover Smoke
+
+on:
+  push:
+    branches:
+      - ops/r0.3-production-post-cutover-smoke-20260813
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify Production runtime and security guards
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { verifyRuntimeSmokeTarget } from './scripts/r0.3-independent-runtime-smoke.mjs';
+
+          const result = await verifyRuntimeSmokeTarget({
+            label: 'Production',
+            appUrl: 'https://nexgen-r0-preview.vercel.app',
+            expectedEnvironment: 'production',
+            expectedSupabaseRef: 'jryvaktzkforuxwmbfbg',
+            expectedOidcCallbackOrigin: 'https://nexgen-r0-preview.vercel.app'
+          });
+
+          console.log('PRODUCTION_POST_CUTOVER_SMOKE=PASS');
+          console.log(`PRODUCTION_ENVIRONMENT=${result.environment}`);
+          console.log(`PRODUCTION_SUPABASE_REF=${result.supabaseProjectRef}`);
+          console.log(`PRODUCTION_OIDC_CALLBACK=${result.oidcCallbackOrigin}`);
+          NODE
+
+      - name: Confirm Staging fingerprint remains isolated
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const response = await fetch('https://nexgen-r0-staging.vercel.app/api/health', {
+            method: 'GET',
+            redirect: 'manual',
+            headers: { accept: 'application/json', 'user-agent': 'nexgen-r0.3-post-cutover-smoke' }
+          });
+          if (response.status !== 200) throw new Error(`Staging health HTTP ${response.status}`);
+          const body = await response.json();
+          if (body?.deployment?.environment !== 'staging') throw new Error('Staging environment fingerprint mismatch');
+          if (body?.deployment?.supabaseProjectRef !== 'pyhuahwdjinzeigrjkeo') throw new Error('Staging Supabase fingerprint mismatch');
+          console.log('STAGING_POST_CUTOVER_FINGERPRINT=PASS');
+          console.log('STAGING_ENVIRONMENT=staging');
+          console.log('STAGING_SUPABASE_REF=pyhuahwdjinzeigrjkeo');
+          NODE
