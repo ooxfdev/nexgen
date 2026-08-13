@@ -17,10 +17,37 @@ jobs:
       DEPLOYMENT_URL: https://nexgen-r0-preview-j78f7gwq6-oxfdev.vercel.app
       EXPECTED_CLIENT_ID: '8984287095'
       EXPECTED_REDIRECT_URI: https://nexgen-r0-staging.vercel.app/api/auth/telegram/oidc/callback
+      VERCEL_ORG_ID: team_tMixOfNAIFQ5k6iWEu3mnirq
+      VERCEL_PROJECT_ID: prj_g58YkhFl5TvVtYWQSlKdEBeeeDia
+      ACCIDENTAL_PROJECT_ID: prj_5hb6icMfpA5gnabRv4FaKjEXfjIO
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+
+      - name: Remove accidental empty Vercel project from prior smoke attempt
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          STATUS="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --request DELETE \
+            --url "https://api.vercel.com/v9/projects/$ACCIDENTAL_PROJECT_ID?teamId=$VERCEL_ORG_ID" \
+            --header "Authorization: Bearer $VERCEL_TOKEN")"
+          if [ "$STATUS" != "204" ] && [ "$STATUS" != "404" ]; then
+            echo "Unexpected cleanup status: $STATUS" >&2
+            exit 1
+          fi
+          echo "ACCIDENTAL_PROJECT_CLEANUP=PASS status=$STATUS"
+
+      - name: Link exact Nexgen Vercel project
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx vercel@58.1.0 link --yes --project nexgen-r0-preview --scope oxfdev --token="$VERCEL_TOKEN"
 
       - name: Verify Telegram OIDC start redirect through protected Preview
         env:
@@ -32,7 +59,6 @@ jobs:
           umask 077
           npx vercel@58.1.0 curl /api/auth/telegram/oidc/start \
             --deployment "$DEPLOYMENT_URL" \
-            --token="$VERCEL_TOKEN" \
             --yes \
             -- --dump-header "$RUNNER_TEMP/headers.txt" --output /dev/null --silent --show-error --max-redirs 0
 
