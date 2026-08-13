@@ -1,0 +1,66 @@
+name: R0.3 Production Cutover Preflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      staging_app_url:
+        description: Public Staging application URL
+        required: true
+        type: string
+      production_app_url:
+        description: Public Production application URL
+        required: true
+        default: https://nexgen-r0-preview.vercel.app
+        type: string
+      staging_supabase_url:
+        description: Public Staging Supabase project URL
+        required: true
+        default: https://pyhuahwdjinzeigrjkeo.supabase.co
+        type: string
+      production_supabase_url:
+        description: Public Production Supabase project URL
+        required: true
+        default: https://jryvaktzkforuxwmbfbg.supabase.co
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r0.3-production-cutover-preflight
+  cancel-in-progress: true
+
+jobs:
+  preflight:
+    name: Production Cutover Safety Preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify approved hosted role assignments
+        run: npm run check:production-cutover-preflight
+        env:
+          NEXGEN_STAGING_APP_URL: ${{ inputs.staging_app_url }}
+          NEXGEN_PRODUCTION_APP_URL: ${{ inputs.production_app_url }}
+          NEXGEN_STAGING_SUPABASE_URL: ${{ inputs.staging_supabase_url }}
+          NEXGEN_PRODUCTION_SUPABASE_URL: ${{ inputs.production_supabase_url }}
+
+      - name: Capture exact Production source commit
+        shell: bash
+        run: |
+          git fetch origin main --depth=1
+          MAIN_SHA="$(git rev-parse origin/main)"
+          echo "Production source branch: main"
+          echo "Production source commit: ${MAIN_SHA}"
+          {
+            echo "## R0.3 Production cutover preflight"
+            echo
+            echo "- Approved Production source branch: \`main\`"
+            echo "- Current Production source commit: \`${MAIN_SHA}\`"
+            echo "- No Production deployment or secret mutation was performed."
+          } >> "$GITHUB_STEP_SUMMARY"

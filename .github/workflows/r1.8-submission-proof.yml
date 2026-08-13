@@ -1,0 +1,43 @@
+name: R1.8 Submission Proof
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexgen-r1-8-submission-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  submission-proof:
+    name: Resource Submission State Machine
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v2
+        with:
+          version: 2.113.0
+          github-token: ${{ github.token }}
+
+      - name: Start fresh local database and apply migrations
+        run: supabase db start
+
+      - name: Replay migrations from empty state
+        run: supabase db reset --local --no-seed
+
+      - name: Verify Resource submission review boundary
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/resource-submission-verify.sql
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup || true

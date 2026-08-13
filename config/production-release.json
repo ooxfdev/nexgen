@@ -1,24 +1,35 @@
 {
-  "productionRelease": "R0",
+  "productionRelease": "R1",
   "sourceBranch": "main",
-  "promotionState": "locked",
+  "promotionState": "promotion-approved",
   "allowedMigrationFiles": [
     "202608090001_r0_foundation.sql",
     "202608090002_r0_foundation_hardening.sql",
     "202608090003_r0_advisor_hardening.sql",
-    "202608090004_r0_telegram_identity_atomic.sql"
+    "202608090004_r0_telegram_identity_atomic.sql",
+    "202608110001_r1_resource_model.sql",
+    "202608110002_r1_private_pdf_reader.sql",
+    "202608110003_r1_reading_progress.sql",
+    "202608110004_r1_read_later.sql",
+    "202608110005_r1_favorites.sql",
+    "202608110006_r1_collections.sql",
+    "202608110007_r1_resource_submission.sql",
+    "202608110008_r1_universal_search.sql",
+    "202608110009_r1_rights_attribution.sql",
+    "202608110010_r1_knowledge_analytics.sql",
+    "202608120001_r1_exit_management.sql",
+    "202608120002_server_role_table_privileges.sql"
   ],
   "blockedPathPrefixes": [
-    "src/knowledge/",
-    "src/app/api/knowledge/",
-    "src/app/library/",
-    "src/app/search/"
+    "src/community/",
+    "src/app/community/",
+    "src/app/api/community/"
   ],
   "requiredReleaseStatusFragments": [
     "**R0 — FOUNDATION**",
     "State: **COMPLETE**",
     "**R1 — KNOWLEDGE**",
-    "NOT PROMOTED",
-    "R0 is **COMPLETE**."
+    "State: **STABILIZING**",
+    "R2 has not started."
   ]
 }

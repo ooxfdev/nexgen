@@ -7,6 +7,11 @@ const MANIFEST_PATH = "config/production-release.json";
 const MIGRATIONS_DIR = "supabase/migrations";
 const RELEASE_STATUS_PATH = "docs/release-status.md";
 
+const ALLOWED_PROMOTION_STATES = Object.freeze({
+  R0: new Set(["locked"]),
+  R1: new Set(["promotion-approved", "locked"])
+});
+
 function requiredString(name, value) {
   const normalized = typeof value === "string" ? value.trim() : "";
   if (!normalized) throw new Error(`Missing ${name}`);
@@ -65,8 +70,14 @@ export function loadProductionReleaseManifest(text) {
     throw new Error("Production release source branch must be main");
   }
 
-  if (productionRelease === "R0" && promotionState !== "locked") {
-    throw new Error("R0 Production release must remain locked until controlled promotion");
+  const allowedStates = ALLOWED_PROMOTION_STATES[productionRelease];
+  if (!allowedStates) {
+    throw new Error(`Unsupported Production release: ${productionRelease}`);
+  }
+  if (!allowedStates.has(promotionState)) {
+    throw new Error(
+      `${productionRelease} Production release does not allow promotion state: ${promotionState}`
+    );
   }
 
   return {

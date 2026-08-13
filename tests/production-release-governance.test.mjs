@@ -20,118 +20,161 @@ const r0Migrations = [
   "202608090004_r0_telegram_identity_atomic.sql"
 ];
 
-const r0Paths = [
+const r1Migrations = [
+  ...r0Migrations,
+  "202608110001_r1_resource_model.sql",
+  "202608110002_r1_private_pdf_reader.sql",
+  "202608110003_r1_reading_progress.sql",
+  "202608110004_r1_read_later.sql",
+  "202608110005_r1_favorites.sql",
+  "202608110006_r1_collections.sql",
+  "202608110007_r1_resource_submission.sql",
+  "202608110008_r1_universal_search.sql",
+  "202608110009_r1_rights_attribution.sql",
+  "202608110010_r1_knowledge_analytics.sql",
+  "202608120001_r1_exit_management.sql",
+  "202608120002_server_role_table_privileges.sql"
+];
+
+const r1Paths = [
   "src/app/api/health/route.ts",
   "src/app/api/admin/ping/route.ts",
   "src/app/api/membership/recheck/route.ts",
+  "src/app/api/knowledge/resources/[resourceId]/favorite/route.ts",
+  "src/app/library/page.tsx",
+  "src/app/search/page.tsx",
+  "src/knowledge/domain/resource.ts",
   "src/identity/services/session.ts",
   "src/core/permissions/engine.ts",
-  ...r0Migrations.map((file) => `supabase/migrations/${file}`)
+  ...r1Migrations.map((file) => `supabase/migrations/${file}`)
 ];
 
-const r0ReleaseStatus = `
+const r1PromotionStatus = `
 **R0 — FOUNDATION**
 State: **COMPLETE**
 **R1 — KNOWLEDGE**
-State: **COMPLETE ON \`develop\` / MVP EXIT GATE PASSED / NOT PROMOTED**
-R0 is **COMPLETE**.
+State: **STABILIZING**
+R2 has not started.
 `;
 
-test("current Production manifest pins R0 main to the exact promoted migration set", () => {
-  assert.equal(manifest.productionRelease, "R0");
+test("current Production manifest pins the R1 promotion candidate to main and the exact migration set", () => {
+  assert.equal(manifest.productionRelease, "R1");
   assert.equal(manifest.sourceBranch, "main");
-  assert.equal(manifest.promotionState, "locked");
-  assert.deepEqual(manifest.allowedMigrationFiles, [...r0Migrations].sort());
-  assert.ok(manifest.blockedPathPrefixes.includes("src/knowledge/"));
-  assert.ok(manifest.blockedPathPrefixes.includes("src/app/api/knowledge/"));
+  assert.equal(manifest.promotionState, "promotion-approved");
+  assert.deepEqual(manifest.allowedMigrationFiles, [...r1Migrations].sort());
+  assert.ok(manifest.blockedPathPrefixes.includes("src/community/"));
+  assert.ok(manifest.blockedPathPrefixes.includes("src/app/api/community/"));
 });
 
-test("R0 Production governance accepts the exact R0 tree contract", () => {
+test("R1 Production governance accepts the exact R1 promotion tree contract", () => {
   const result = verifyProductionReleaseGovernance({
     manifest,
-    migrationFiles: r0Migrations,
-    repositoryPaths: r0Paths,
-    releaseStatusText: r0ReleaseStatus
+    migrationFiles: r1Migrations,
+    repositoryPaths: r1Paths,
+    releaseStatusText: r1PromotionStatus
   });
 
-  assert.equal(result.productionRelease, "R0");
-  assert.equal(result.migrationCount, 4);
-  assert.equal(result.promotionState, "locked");
+  assert.equal(result.productionRelease, "R1");
+  assert.equal(result.migrationCount, 16);
+  assert.equal(result.promotionState, "promotion-approved");
 });
 
-test("R0 Production governance rejects an extra R1 migration", () => {
+test("R1 Production governance rejects an extra R2 migration", () => {
   assert.throws(
     () =>
       verifyProductionReleaseGovernance({
         manifest,
         migrationFiles: [
-          ...r0Migrations,
-          "202608110001_r1_resource_model.sql"
+          ...r1Migrations,
+          "202608130001_r2_community_foundation.sql"
         ],
-        repositoryPaths: r0Paths,
-        releaseStatusText: r0ReleaseStatus
+        repositoryPaths: r1Paths,
+        releaseStatusText: r1PromotionStatus
       }),
-    /unexpected: 202608110001_r1_resource_model\.sql/
+    /unexpected: 202608130001_r2_community_foundation\.sql/
   );
 });
 
-test("R0 Production governance rejects a missing promoted migration", () => {
+test("R1 Production governance rejects a missing promoted R1 migration", () => {
   assert.throws(
     () =>
       verifyProductionReleaseGovernance({
         manifest,
-        migrationFiles: r0Migrations.slice(0, 3),
-        repositoryPaths: r0Paths,
-        releaseStatusText: r0ReleaseStatus
+        migrationFiles: r1Migrations.slice(0, -1),
+        repositoryPaths: r1Paths,
+        releaseStatusText: r1PromotionStatus
       }),
-    /missing: 202608090004_r0_telegram_identity_atomic\.sql/
+    /missing: 202608120002_server_role_table_privileges\.sql/
   );
 });
 
-test("R0 Production governance rejects canonical R1 Knowledge paths", () => {
+test("R1 Production governance rejects canonical R2 Community paths", () => {
   for (const blockedPath of [
-    "src/knowledge/domain/resource.ts",
-    "src/app/api/knowledge/resources/route.ts",
-    "src/app/library/page.tsx",
-    "src/app/search/page.tsx"
+    "src/community/domain/post.ts",
+    "src/app/community/page.tsx",
+    "src/app/api/community/posts/route.ts"
   ]) {
     assert.throws(
       () =>
         verifyProductionReleaseGovernance({
           manifest,
-          migrationFiles: r0Migrations,
-          repositoryPaths: [...r0Paths, blockedPath],
-          releaseStatusText: r0ReleaseStatus
+          migrationFiles: r1Migrations,
+          repositoryPaths: [...r1Paths, blockedPath],
+          releaseStatusText: r1PromotionStatus
         }),
-      /Production tree contains paths blocked by R0 manifest/
+      /Production tree contains paths blocked by R1 manifest/
     );
   }
 });
 
-test("R0 Production governance rejects release status that claims R1 promotion", () => {
-  const promotedStatus = r0ReleaseStatus.replace("NOT PROMOTED", "PROMOTED");
+test("R1 Production governance rejects release status that starts R2 early", () => {
+  const startedR2 = r1PromotionStatus.replace(
+    "R2 has not started.",
+    "R2 is IN_PROGRESS."
+  );
 
   assert.throws(
     () =>
       verifyProductionReleaseGovernance({
         manifest,
-        migrationFiles: r0Migrations,
-        repositoryPaths: r0Paths,
-        releaseStatusText: promotedStatus
+        migrationFiles: r1Migrations,
+        repositoryPaths: r1Paths,
+        releaseStatusText: startedR2
       }),
     /Release status does not satisfy Production manifest/
   );
 });
 
-test("R0 manifest cannot silently unlock Production promotion", () => {
-  const unlocked = JSON.stringify({
+test("R1 manifest accepts only explicit promotion-approved or locked states", () => {
+  const unsupported = JSON.stringify({
     ...JSON.parse(manifestText),
+    promotionState: "in-progress"
+  });
+
+  assert.throws(
+    () => loadProductionReleaseManifest(unsupported),
+    /R1 Production release does not allow promotion state: in-progress/
+  );
+
+  const locked = loadProductionReleaseManifest(
+    JSON.stringify({
+      ...JSON.parse(manifestText),
+      promotionState: "locked"
+    })
+  );
+  assert.equal(locked.promotionState, "locked");
+});
+
+test("R0 cannot be unlocked by reusing the R1 promotion state", () => {
+  const r0Unlocked = JSON.stringify({
+    ...JSON.parse(manifestText),
+    productionRelease: "R0",
     promotionState: "promotion-approved"
   });
 
   assert.throws(
-    () => loadProductionReleaseManifest(unlocked),
-    /R0 Production release must remain locked/
+    () => loadProductionReleaseManifest(r0Unlocked),
+    /R0 Production release does not allow promotion state: promotion-approved/
   );
 });
 

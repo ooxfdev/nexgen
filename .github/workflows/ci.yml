@@ -78,6 +78,36 @@ jobs:
       - name: Replay migrations from empty state
         run: supabase db reset --local --no-seed
 
+      - name: Verify server role database privileges
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/server-role-privileges-verify.sql
+
+      - name: Verify private PDF storage access boundary
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/private-pdf-storage-verify.sql
+
+      - name: Verify reading progress privacy boundary
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/reading-progress-verify.sql
+
+      - name: Verify Read Later privacy boundary
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/read-later-verify.sql
+
+      - name: Verify Favorites privacy boundary
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/favorites-verify.sql
+
+      - name: Verify Collections privacy boundary
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/collections-verify.sql
+
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup || true

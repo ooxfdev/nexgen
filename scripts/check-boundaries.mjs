@@ -48,6 +48,14 @@ for (const file of files) {
     assert.doesNotMatch(source, /["']@\/(identity|community|knowledge|trading|analytics|prop|broker|trust|ai|rewards|admin|infrastructure)\//,
       `Core must not import feature/infrastructure modules: ${relative}`);
   }
+
+  if (relative.startsWith("knowledge/")) {
+    assert.doesNotMatch(
+      source,
+      /["']@\/(app|identity|community|trading|analytics|prop|broker|trust|ai|rewards|admin|infrastructure)\//,
+      `Knowledge may depend on Core only: ${relative}`
+    );
+  }
 }
 
 const visiting = new Set();

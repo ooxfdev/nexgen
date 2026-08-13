@@ -27,15 +27,15 @@ const fingerprint = loadTypeScriptModule('../src/core/config/deployment-fingerpr
 
 test('deployment fingerprint exposes only public environment identity', () => {
   const result = fingerprint.getDeploymentFingerprint({
-    APP_ENV: 'production',
-    NEXT_PUBLIC_SUPABASE_URL: 'https://production-ref.supabase.co',
+    APP_ENV: 'staging',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://stage-ref.supabase.co',
     SUPABASE_SERVICE_ROLE_KEY: 'must-not-appear',
     TELEGRAM_BOT_TOKEN: 'must-not-appear-either'
   });
 
   assert.deepEqual(result, {
-    environment: 'production',
-    supabaseProjectRef: 'production-ref'
+    environment: 'staging',
+    supabaseProjectRef: 'stage-ref'
   });
   assert.doesNotMatch(JSON.stringify(result), /must-not-appear/);
 });
