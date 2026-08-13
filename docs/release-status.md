@@ -3,16 +3,16 @@
 ## Current Release
 
 **R0 — FOUNDATION**  
-State: **IN_PROGRESS**
+State: **COMPLETE**
 
-R0 remains the formal current release because R0.3 now has distinct hosted Staging and Production data/storage projects, but the Production runtime cutover, credential-isolation verification and final independent smoke are not complete yet.
+R0 is the formal current Production release and is complete. R0.3 now has isolated hosted Staging and Production data/storage projects, isolated runtime credentials, an exact R0-only `main` Production deployment, and completed post-cutover runtime/security verification.
 
 ## Controlled Parallel Release
 
 **R1 — KNOWLEDGE**  
 State: **COMPLETE ON `develop` / MVP EXIT GATE PASSED / NOT PROMOTED**
 
-The owner explicitly authorized controlled-parallel R1 development while the R0.3 hosted-isolation dependency remained pending. R1 implementation and exit validation are complete on `develop`, but R1 is not promoted to `main` or Production while R0.3 is unresolved. R2 has not started.
+The owner explicitly authorized controlled-parallel R1 development while R0.3 was pending. R1 implementation and exit validation are complete on `develop`, but R1 remains **NOT PROMOTED** to `main` or Production. R0 Production stays locked until the separate controlled R1 promotion and stabilization path is executed. R2 has not started.
 
 ## Current Part Status
 
@@ -20,7 +20,7 @@ The owner explicitly authorized controlled-parallel R1 development while the R0.
 |---|---|---|
 | R0.1 Repository Audit | COMPLETE | New-repo assessment documented |
 | R0.2 Architecture Foundation | COMPLETE | Modular Monolith docs/ADRs present; module-boundary guard and promoted production build verified |
-| R0.3 Environment Isolation | IN_PROGRESS / isolated hosted topology provisioned | Dedicated Staging and Production data/storage projects now exist and topology proof passes; Production runtime/secret cutover and independent final smoke remain |
+| R0.3 Environment Isolation | COMPLETE | Dedicated Staging/Production Supabase projects and Vercel credential scopes are isolated; exact R0-only `main` Production cutover, independent runtime/security smoke, protected Staging fingerprint and zero Production Security Advisor findings passed |
 | R0.4 Database Foundation | COMPLETE | Fresh migration replay is continuously verified; server-role runtime privileges, RLS and browser privilege boundaries are reproducible from migrations |
 | R0.5 Telegram Identity | COMPLETE | Telegram OIDC login + real Member / Non-member / Join / Leave E2E verified against Development |
 | R0.6 Permission Engine | COMPLETE | Central request permission guard + live Member 403 / unauthenticated 401 smoke + Development role/privilege validation |
@@ -51,11 +51,15 @@ The owner explicitly authorized controlled-parallel R1 development while the R0.
 
 ## R0 Exit Criteria
 
-R0 must **not** be marked COMPLETE yet.
+R0 is **COMPLETE**.
 
-Remaining Foundation blocker:
+Foundation exit evidence:
 
-- The zero-cost topology now has local/CI Development, hosted Staging on `pyhuahwdjinzeigrjkeo`, and dedicated hosted Production on `jryvaktzkforuxwmbfbg`. The public topology guard passes, but the Vercel Production runtime still requires the matching Production Supabase credential cutover plus independent post-cutover runtime/security smoke before R0.3 can close.
+- The zero-cost topology has local/CI Development, hosted Staging on `pyhuahwdjinzeigrjkeo`, and dedicated hosted Production on `jryvaktzkforuxwmbfbg`.
+- Vercel Production and Preview each have all 15 required environment-variable records with zero shared required records; Telegram bot and Supabase server credentials are separately scoped.
+- Exact R0-only `main` commit `b85b7816de67bf5ae4eeeffb8cb31ef41ffe59d9` passed Application Quality, fresh Migration Replay, Production release governance and Critical Gate, then deployed successfully to Production.
+- Independent post-cutover smoke verified Production health/environment fingerprint, Telegram OIDC callback origin and PKCE, unauthenticated admin/membership denial, and cross-origin membership/Mini App rejection.
+- Protected Staging remained isolated after cutover and Production Supabase Security Advisor returned zero findings.
 
 ## R1 Exit Criteria / MVP validation — 2026-08-12
 
@@ -73,7 +77,7 @@ Remaining Foundation blocker:
 - Post-merge R1 MVP Stabilization run `31552643639` passed fresh migration replay, server-role verification, Knowledge-management adversarial proof, isolated runtime fixtures, production build/application startup and the complete runtime HTTP core loop.
 - Repository issue search found no open issue matching P0, P1, access-control or security at this exit review; dedicated access-control/privacy proofs are green.
 
-R1 therefore satisfies its roadmap exit criteria on `develop` and the **MVP development gate is PASSED**. This is not a Production promotion: `main` remains untouched by R1 and the product must not be described as Production MVP until R0.3 runtime cutover and isolated Staging/Production smoke are closed and the controlled promotion path is executed.
+R1 therefore satisfies its roadmap exit criteria on `develop` and the **MVP development gate is PASSED**. This is not a Production promotion: `main` remains R0-only and R1 is **NOT PROMOTED**. R0.3 runtime cutover and isolated Staging/Production smoke are now closed; the product must not be described as the R1 Production MVP until the separate controlled R1 promotion and stabilization path is executed.
 
 ## R0.2 architecture validation — 2026-08-10
 
@@ -97,7 +101,7 @@ R0.2 is **COMPLETE** because the required architecture deliverables exist and th
 - Sensitive credential values were not exported into logs or documentation. This proof establishes key presence and runtime configuration parsing; it does not claim independent provider-API validity of sensitive credentials beyond normal application/runtime behavior.
 - Supabase Branching was evaluated as a possible isolation workaround but was quoted at `$0.01344/hour`, so no paid branch was created.
 
-This remains historical bootstrap evidence. The shared-data provisioning gap described by that proof was superseded on 2026-08-12 by the isolated hosted topology below; R0.3 still remains **IN_PROGRESS** until the new Production runtime cutover and independent smoke are complete. See `docs/r0.3-bootstrap-production-proof.md`.
+This remains historical bootstrap evidence. The shared-data provisioning gap described by that proof was superseded on 2026-08-12 by the isolated hosted topology below; the remaining Production runtime cutover and independent smoke were completed on 2026-08-13. See `docs/r0.3-bootstrap-production-proof.md`.
 
 ## R0.3 isolated hosted topology provisioning — 2026-08-12
 
@@ -111,7 +115,21 @@ This remains historical bootstrap evidence. The shared-data provisioning gap des
 - The existing Production deployment predates the public runtime fingerprint and has not yet been cut over to the new Production Supabase credential set.
 - The new Production `SUPABASE_SERVICE_ROLE_KEY` is intentionally treated as an operator-controlled server secret and must not be committed, logged, passed through public workflow inputs or copied from Staging.
 
-The hosted provisioning blocker is therefore removed, but R0.3 remains **IN_PROGRESS** pending the Production Vercel credential cutover, exact post-cutover deployment, runtime fingerprint verification and independent health/auth/membership/authorization/origin-security smoke. See `docs/r0.3-isolated-hosted-topology-proof.md` and `docs/r0.3-environment-isolation-verification.md`.
+The hosted provisioning blocker was removed on 2026-08-12. The remaining Production Vercel credential cutover, exact post-cutover deployment, runtime fingerprint verification and independent health/auth/membership/authorization/origin-security smoke were completed on 2026-08-13. R0.3 is **COMPLETE**. See `docs/r0.3-isolated-hosted-topology-proof.md` and `docs/r0.3-environment-isolation-verification.md`.
+
+## R0.3 Production cutover closure — 2026-08-13
+
+- Vercel environment metadata audit run `31667617175` passed with Production **15/15**, Preview **15/15**, zero shared required records, `telegram_bot_token_shared=no` and `supabase_server_key_shared=no`. Sensitive values were not printed.
+- Production public topology was pinned to `APP_ENV=production`, canonical app origin `https://nexgen-r0-preview.vercel.app`, Supabase project `jryvaktzkforuxwmbfbg` and its active publishable key without modifying server-only Telegram/Supabase/OIDC secrets.
+- PR #55 was merged only after the R0.3 isolation/Staging gates passed. Merge commit `b85b7816de67bf5ae4eeeffb8cb31ef41ffe59d9` is R0-only; R1 source paths and migrations remain blocked by `config/production-release.json`.
+- Nexgen CI/CD run `31667684072` passed Application Quality, Production release governance, fresh Migration Replay, Critical Gate and exact Production Deployment. Staging Deployment and Pull Request Preview were skipped for the `main` push as required.
+- Vercel Production deployment `dpl_Hz35NNak2EnS75CpPkpRaU5xNZJG` is `READY`, target `production`, and tied to exact `main` commit `b85b7816de67bf5ae4eeeffb8cb31ef41ffe59d9`.
+- Independent Production smoke using the R0.3 harness passed health 200 with `environment=production` / Supabase ref `jryvaktzkforuxwmbfbg`, Telegram OIDC start/callback-origin and PKCE validation, unauthenticated admin 401, unauthenticated membership 401, cross-origin membership 403 and cross-origin Telegram Mini App 403.
+- Post-cutover smoke run `31668058263` also verified the current protected Staging deployment through Vercel-authenticated access with `environment=staging` / Supabase ref `pyhuahwdjinzeigrjkeo`.
+- Production Supabase Security Advisor was re-run after cutover and returned zero security findings.
+- No diagnostic bypass or public server-role probe was added. The Production service-role secret remains non-readable/operator-controlled by design; normal authenticated server flows are the boundary for provider-backed data access.
+
+R0.3 is **COMPLETE** and therefore the R0 Foundation release is **COMPLETE**. Production remains locked to the R0 tree until a separate controlled R1 promotion is explicitly executed and stabilized.
 
 ## R0.4 database validation — 2026-08-12
 
