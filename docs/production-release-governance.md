@@ -2,56 +2,48 @@
 
 ## Purpose
 
-Nexgen keeps `develop` available for controlled-parallel release work while `main` remains the Production source branch. This creates a deliberate asymmetry: `develop` may contain a release that is not yet authorized for Production.
+Nexgen uses `main` as the only Production source branch while `develop` remains the integration branch. The Production release manifest is a fail-closed repository contract that prevents a later release from reaching Production accidentally.
 
-The Production release governance guard makes that asymmetry executable. It is defense in depth against accidentally merging a later release into `main` before the release train permits it.
+## Current controlled promotion
 
-## Current lock
+R0 Foundation is COMPLETE in Production. R1 Knowledge completed its implementation and MVP exit validation on `develop` and is now in the controlled Production promotion path.
 
-`config/production-release.json` is the machine-readable Production release manifest.
+`config/production-release.json` declares the R1 promotion candidate:
 
-The current manifest declares:
-
-- Production release: `R0`
+- Production release candidate: `R1`
 - Production source branch: `main`
-- Promotion state: `locked`
-- exact R0 migration allow-list: four promoted R0 migrations
-- canonical R1 Knowledge path prefixes blocked from the R0 Production tree
-- release-status fragments that must continue to describe R0 as current and R1 as not promoted
+- Promotion state: `promotion-approved`
+- exact migration allow-list: 16 files (4 R0 + 12 R1/privilege migrations)
+- R2 Community source prefixes blocked from the R1 Production tree
+- release status must keep R0 COMPLETE, R1 STABILIZING, and R2 not started
 
-The migration allow-list is intentionally exact. An additional migration is not considered harmless drift: while the Production manifest is R0, any migration not explicitly listed is a release-boundary violation.
+`promotion-approved` means the repository candidate is authorized to pass the promotion gates. It does **not** mean R1 is already Production COMPLETE. After the exact `main` deployment and post-promotion runtime/security stabilization pass, a separate closure change must move R1 to COMPLETE and set the manifest back to `locked`.
 
-## Activation boundary
+## Enforcement
 
-While this guard exists only on `develop`, it is **prepared governance infrastructure, not an active protection on the current `main` branch**. The current Production source cannot execute code that has not yet been selectively promoted to it.
+`npm run check:production-release` runs inside Application Quality for pushes to `main` and pull requests targeting `main`. It validates:
 
-The guard must therefore be included later as an R0-only selective change to `main` as part of the controlled R0.3 cutover/release work. That activation must not be accomplished by broadly merging `develop`, because `develop` already contains unpromoted R1.
+1. the supported release and promotion state,
+2. the exact migration set,
+3. blocked future-release paths,
+4. required release-status fragments.
 
-Until that selective R0-only activation occurs, existing Critical Gate behavior and the rule against promoting `develop` remain the operative controls. Repository status and completion evidence must not claim that current `main` is protected by this new guard before activation is actually verified there.
+Critical Gate depends on Application Quality and Migration Replay. Production Deployment depends on Critical Gate. A governance failure therefore blocks Production deployment.
 
-## CI enforcement after activation
+## R1 schema/app sequencing
 
-`npm run check:production-release` evaluates the checked-out repository against the manifest.
+The R1 migrations were reviewed as additive and rolling-compatible with the R0 application. The controlled promotion therefore uses this order:
 
-Once the guard is present on the branch being evaluated, the standard Nexgen CI workflow runs it only when either:
+1. promotion candidate passes repository CI and R1 proof workflows,
+2. apply the exact 12 R1 migrations to the isolated Production Supabase project,
+3. verify migration history, privileges/RLS/storage boundaries and Security Advisor,
+4. merge the exact R1 candidate to `main`,
+5. deploy the exact `main` artifact through CI,
+6. run R0 regression + R1 Production smoke/stabilization,
+7. lock R1 and mark it COMPLETE only after the evidence passes.
 
-- the workflow is a push to `main`, or
-- the workflow is a pull request targeting `main`.
+No paid Supabase branch, direct browser credential, bypass route or second authentication path is part of this promotion.
 
-The guard is a step inside `Application Quality`. `Critical Gate` depends on Application Quality and Migration Replay, and Production Deployment depends on Critical Gate. Therefore a release-governance failure blocks Production before Vercel Production build/deploy work begins.
+## Secret boundary
 
-The guard is deliberately **not** executed against ordinary `develop` pushes or PRs targeting `develop`, because controlled-parallel R1 work is expected to exist there before promotion.
-
-## Controlled promotion
-
-Changing `config/production-release.json` is not, by itself, authorization to promote a release.
-
-A future R1 Production promotion must occur only after the repository source of truth says the preceding release gate is closed and the controlled promotion path is authorized. The promotion change must deliberately update the Production manifest, migration allow-list/path policy, release-status evidence and any required Production migration/runtime validation together.
-
-After the guard has been activated on `main`, the R0 manifest remains locked until that controlled change is reviewed. A broad `develop` → `main` promotion containing R1 files must fail the Production release governance guard while R0 remains the declared Production release.
-
-## Secret and infrastructure boundary
-
-The manifest and guard contain no credentials and do not contact Vercel, Supabase or Telegram. They do not deploy, write environment variables, apply migrations, or mutate hosted data. They inspect only repository files in the checked-out commit.
-
-This guard does not replace R0.3 environment isolation, credential cutover, runtime fingerprint verification or independent smoke testing. It protects the release boundary after activation while those operational gates remain separate.
+The manifest contains no credentials. Server-only Supabase, Telegram and OIDC credentials remain environment-scoped and are never committed or printed by the governance guard.

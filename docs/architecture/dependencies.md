@@ -1,6 +1,6 @@
-# Module Dependency Rules
+# Module Dependency Rules — R0 + R1
 
-Allowed direction for active Foundation + authorized R1.1 work:
+Allowed direction for active Foundation + Knowledge code:
 
 ```text
 app
@@ -33,3 +33,4 @@ Rules:
 6. Shared engines have one authoritative implementation.
 7. Deep imports across unrelated future domains are prohibited.
 8. Resource persistence must not create a second authorization system; Knowledge uses the Core Permission Engine.
+9. R2 Community must not be introduced into the R1 Production tree until R1 promotion and stabilization are complete.
