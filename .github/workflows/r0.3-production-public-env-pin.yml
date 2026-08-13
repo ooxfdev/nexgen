@@ -1,0 +1,110 @@
+name: R0.3 Pin Production Public Environment
+
+on:
+  push:
+    branches:
+      - ops/r0.3-env-metadata-audit-20260813
+
+permissions:
+  contents: read
+
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      VERCEL_ORG_ID: team_tMixOfNAIFQ5k6iWEu3mnirq
+      VERCEL_PROJECT_ID: prj_g58YkhFl5TvVtYWQSlKdEBeeeDia
+      EXPECTED_APP_ENV: production
+      EXPECTED_APP_URL: https://nexgen-r0-preview.vercel.app
+      EXPECTED_SUPABASE_URL: https://jryvaktzkforuxwmbfbg.supabase.co
+      EXPECTED_SUPABASE_PUBLISHABLE_KEY: sb_publishable_H0ZO0uExz5aLIl629wHjcQ_rky3JOqF
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Pin exact Production-only records without exposing values
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          ENV_FILE="$RUNNER_TEMP/vercel-env-before.json"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v10/projects/$VERCEL_PROJECT_ID/env?teamId=$VERCEL_ORG_ID" \
+            > "$ENV_FILE"
+
+          patch_one() {
+            local key="$1"
+            local value="$2"
+            local env_id
+            env_id="$(KEY="$key" ENV_FILE="$ENV_FILE" node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const payload = JSON.parse(fs.readFileSync(process.env.ENV_FILE, 'utf8'));
+          const envs = Array.isArray(payload?.envs) ? payload.envs : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : [];
+          const targets = (row) => Array.isArray(row?.target) ? row.target : typeof row?.target === 'string' ? [row.target] : [];
+          const matches = envs.filter((row) => row?.key === process.env.KEY && targets(row).includes('production') && !targets(row).includes('preview'));
+          if (matches.length !== 1 || !matches[0]?.id) {
+            console.error(`Expected exactly one Production-only ${process.env.KEY} record; found ${matches.length}`);
+            process.exit(2);
+          }
+          process.stdout.write(matches[0].id);
+          NODE
+            )"
+
+            PAYLOAD="$(VALUE="$value" node --input-type=module <<'NODE'
+          process.stdout.write(JSON.stringify({
+            value: process.env.VALUE,
+            type: 'sensitive',
+            target: ['production']
+          }));
+          NODE
+            )"
+
+            curl --fail --silent --show-error \
+              --request PATCH \
+              --url "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID/env/$env_id?teamId=$VERCEL_ORG_ID" \
+              --header "Authorization: Bearer $VERCEL_TOKEN" \
+              --header "Content-Type: application/json" \
+              --data "$PAYLOAD" \
+              >/dev/null
+            echo "PINNED=$key target=production"
+          }
+
+          patch_one APP_ENV "$EXPECTED_APP_ENV"
+          patch_one NEXT_PUBLIC_APP_URL "$EXPECTED_APP_URL"
+          patch_one NEXT_PUBLIC_SUPABASE_URL "$EXPECTED_SUPABASE_URL"
+          patch_one NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY "$EXPECTED_SUPABASE_PUBLISHABLE_KEY"
+          rm -f "$ENV_FILE"
+
+      - name: Verify Production scopes remain isolated
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          FILE="$RUNNER_TEMP/vercel-env-after.json"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v10/projects/$VERCEL_PROJECT_ID/env?teamId=$VERCEL_ORG_ID" \
+            > "$FILE"
+          ENV_FILE="$FILE" node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const keys = ['APP_ENV','NEXT_PUBLIC_APP_URL','NEXT_PUBLIC_SUPABASE_URL','NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'];
+          const payload = JSON.parse(fs.readFileSync(process.env.ENV_FILE, 'utf8'));
+          const envs = Array.isArray(payload?.envs) ? payload.envs : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : [];
+          const targets = (row) => Array.isArray(row?.target) ? row.target : typeof row?.target === 'string' ? [row.target] : [];
+          for (const key of keys) {
+            const prodOnly = envs.filter((row) => row?.key === key && targets(row).includes('production') && !targets(row).includes('preview'));
+            if (prodOnly.length !== 1) throw new Error(`${key} Production-only record count=${prodOnly.length}`);
+            console.log(`${key} production_only=yes type=${prodOnly[0]?.type ?? 'none'}`);
+          }
+          console.log('PRODUCTION_PUBLIC_ENV_PIN=PASS');
+          NODE
+          rm -f "$FILE"
