@@ -1,0 +1,106 @@
+name: R0.3 Close Release Status
+
+on:
+  push:
+    branches:
+      - r0-close-r0.3-status
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    if: github.event.head_commit.message != 'docs: close R0.3 and R0 foundation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: r0-close-r0.3-status
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Update R0/R0.3 release status from verified cutover evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+
+          const file = 'docs/release-status.md';
+          let text = fs.readFileSync(file, 'utf8');
+
+          function replaceExact(before, after, label) {
+            if (!text.includes(before)) throw new Error(`Missing expected release-status block: ${label}`);
+            text = text.replace(before, after);
+          }
+
+          replaceExact(
+            'State: **IN_PROGRESS**',
+            'State: **COMPLETE**',
+            'R0 current release state'
+          );
+
+          replaceExact(
+            'R0 remains the formal current release because R0.3 now has distinct hosted Staging and Production data/storage projects, but the Production runtime cutover, credential-isolation verification and final independent smoke are not complete yet.',
+            'R0 is the formal current Production release and is complete. R0.3 now has isolated hosted Staging and Production data/storage projects, isolated runtime credentials, an exact R0-only `main` Production deployment, and completed post-cutover runtime/security verification.',
+            'R0 current release summary'
+          );
+
+          replaceExact(
+            'The owner explicitly authorized controlled-parallel R1 development while the R0.3 hosted-isolation dependency remained pending. R1 implementation and exit validation are complete on `develop`, but R1 is not promoted to `main` or Production while R0.3 is unresolved. R2 has not started.',
+            'The owner explicitly authorized controlled-parallel R1 development while R0.3 was pending. R1 implementation and exit validation are complete on `develop`, but R1 remains **NOT PROMOTED** to `main` or Production. R0 Production stays locked until the separate controlled R1 promotion and stabilization path is executed. R2 has not started.',
+            'R1 controlled parallel summary'
+          );
+
+          replaceExact(
+            '| R0.3 Environment Isolation | IN_PROGRESS / isolated hosted topology provisioned | Dedicated Staging and Production data/storage projects now exist and topology proof passes; Production runtime/secret cutover and independent final smoke remain |',
+            '| R0.3 Environment Isolation | COMPLETE | Dedicated Staging/Production Supabase projects and Vercel credential scopes are isolated; exact R0-only `main` Production cutover, independent runtime/security smoke, protected Staging fingerprint and zero Production Security Advisor findings passed |',
+            'R0.3 part row'
+          );
+
+          replaceExact(
+            'R0 must **not** be marked COMPLETE yet.\n\nRemaining Foundation blocker:\n\n- The zero-cost topology now has local/CI Development, hosted Staging on `pyhuahwdjinzeigrjkeo`, and dedicated hosted Production on `jryvaktzkforuxwmbfbg`. The public topology guard passes, but the Vercel Production runtime still requires the matching Production Supabase credential cutover plus independent post-cutover runtime/security smoke before R0.3 can close.',
+            'R0 is **COMPLETE**.\n\nFoundation exit evidence:\n\n- The zero-cost topology has local/CI Development, hosted Staging on `pyhuahwdjinzeigrjkeo`, and dedicated hosted Production on `jryvaktzkforuxwmbfbg`.\n- Vercel Production and Preview each have all 15 required environment-variable records with zero shared required records; Telegram bot and Supabase server credentials are separately scoped.\n- Exact R0-only `main` commit `b85b7816de67bf5ae4eeeffb8cb31ef41ffe59d9` passed Application Quality, fresh Migration Replay, Production release governance and Critical Gate, then deployed successfully to Production.\n- Independent post-cutover smoke verified Production health/environment fingerprint, Telegram OIDC callback origin and PKCE, unauthenticated admin/membership denial, and cross-origin membership/Mini App rejection.\n- Protected Staging remained isolated after cutover and Production Supabase Security Advisor returned zero findings.',
+            'R0 exit criteria'
+          );
+
+          replaceExact(
+            'R1 therefore satisfies its roadmap exit criteria on `develop` and the **MVP development gate is PASSED**. This is not a Production promotion: `main` remains untouched by R1 and the product must not be described as Production MVP until R0.3 runtime cutover and isolated Staging/Production smoke are closed and the controlled promotion path is executed.',
+            'R1 therefore satisfies its roadmap exit criteria on `develop` and the **MVP development gate is PASSED**. This is not a Production promotion: `main` remains R0-only and R1 is **NOT PROMOTED**. R0.3 runtime cutover and isolated Staging/Production smoke are now closed; the product must not be described as the R1 Production MVP until the separate controlled R1 promotion and stabilization path is executed.',
+            'R1 exit summary'
+          );
+
+          replaceExact(
+            'This remains historical bootstrap evidence. The shared-data provisioning gap described by that proof was superseded on 2026-08-12 by the isolated hosted topology below; R0.3 still remains **IN_PROGRESS** until the new Production runtime cutover and independent smoke are complete. See `docs/r0.3-bootstrap-production-proof.md`.',
+            'This remains historical bootstrap evidence. The shared-data provisioning gap described by that proof was superseded on 2026-08-12 by the isolated hosted topology below; the remaining Production runtime cutover and independent smoke were completed on 2026-08-13. See `docs/r0.3-bootstrap-production-proof.md`.',
+            'historical bootstrap status'
+          );
+
+          replaceExact(
+            'The hosted provisioning blocker is therefore removed, but R0.3 remains **IN_PROGRESS** pending the Production Vercel credential cutover, exact post-cutover deployment, runtime fingerprint verification and independent health/auth/membership/authorization/origin-security smoke. See `docs/r0.3-isolated-hosted-topology-proof.md` and `docs/r0.3-environment-isolation-verification.md`.',
+            'The hosted provisioning blocker was removed on 2026-08-12. The remaining Production Vercel credential cutover, exact post-cutover deployment, runtime fingerprint verification and independent health/auth/membership/authorization/origin-security smoke were completed on 2026-08-13. R0.3 is **COMPLETE**. See `docs/r0.3-isolated-hosted-topology-proof.md` and `docs/r0.3-environment-isolation-verification.md`.',
+            'isolated topology status'
+          );
+
+          const marker = '## R0.4 database validation — 2026-08-12';
+          if (!text.includes(marker)) throw new Error('Missing R0.4 insertion marker');
+          const closure = `## R0.3 Production cutover closure — 2026-08-13\n\n- Vercel environment metadata audit run \`31667617175\` passed with Production **15/15**, Preview **15/15**, zero shared required records, \`telegram_bot_token_shared=no\` and \`supabase_server_key_shared=no\`. Sensitive values were not printed.\n- Production public topology was pinned to \`APP_ENV=production\`, canonical app origin \`https://nexgen-r0-preview.vercel.app\`, Supabase project \`jryvaktzkforuxwmbfbg\` and its active publishable key without modifying server-only Telegram/Supabase/OIDC secrets.\n- PR #55 was merged only after the R0.3 isolation/Staging gates passed. Merge commit \`b85b7816de67bf5ae4eeeffb8cb31ef41ffe59d9\` is R0-only; R1 source paths and migrations remain blocked by \`config/production-release.json\`.\n- Nexgen CI/CD run \`31667684072\` passed Application Quality, Production release governance, fresh Migration Replay, Critical Gate and exact Production Deployment. Staging Deployment and Pull Request Preview were skipped for the \`main\` push as required.\n- Vercel Production deployment \`dpl_Hz35NNak2EnS75CpPkpRaU5xNZJG\` is \`READY\`, target \`production\`, and tied to exact \`main\` commit \`b85b7816de67bf5ae4eeeffb8cb31ef41ffe59d9\`.\n- Independent Production smoke using the R0.3 harness passed health 200 with \`environment=production\` / Supabase ref \`jryvaktzkforuxwmbfbg\`, Telegram OIDC start/callback-origin and PKCE validation, unauthenticated admin 401, unauthenticated membership 401, cross-origin membership 403 and cross-origin Telegram Mini App 403.\n- Post-cutover smoke run \`31668058263\` also verified the current protected Staging deployment through Vercel-authenticated access with \`environment=staging\` / Supabase ref \`pyhuahwdjinzeigrjkeo\`.\n- Production Supabase Security Advisor was re-run after cutover and returned zero security findings.\n- No diagnostic bypass or public server-role probe was added. The Production service-role secret remains non-readable/operator-controlled by design; normal authenticated server flows are the boundary for provider-backed data access.\n\nR0.3 is **COMPLETE** and therefore the R0 Foundation release is **COMPLETE**. Production remains locked to the R0 tree until a separate controlled R1 promotion is explicitly executed and stabilized.\n\n`;
+          text = text.replace(marker, `${closure}${marker}`);
+
+          fs.writeFileSync(file, text);
+          NODE
+
+      - name: Remove one-shot workflow from final branch diff
+        run: git rm .github/workflows/r0.3-close-release-status.yml
+
+      - name: Commit release closure evidence
+        run: |
+          set -euo pipefail
+          git config user.name "ooxfdev"
+          git config user.email "ooxf.dev@gmail.com"
+          git add docs/release-status.md
+          git commit -m "docs: close R0.3 and R0 foundation"
+          git push origin HEAD:r0-close-r0.3-status
